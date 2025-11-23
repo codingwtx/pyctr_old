@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>登录 - 群星议会</title>
+    <style>
+      :root {
+        --primary: #4361ee;
+        --primary-dark: #3a56d4;
+        --bg-gradient-start: #4cc9f0;
+        --bg-gradient-end: #4361ee;
+        --card-bg: rgba(255, 255, 255, 0.92);
+        --text-color: #2b2d42;
+        --input-border: #ced4da;
+        --error-color: #ef233c;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: linear-gradient(
+          135deg,
+          var(--bg-gradient-start),
+          var(--bg-gradient-end)
+        );
+        color: var(--text-color);
+        padding: 20px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      body::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(
+            circle at 10% 20%,
+            rgba(255, 255, 255, 0.1) 0%,
+            transparent 20%
+          ),
+          radial-gradient(
+            circle at 90% 80%,
+            rgba(255, 255, 255, 0.1) 0%,
+            transparent 20%
+          );
+        z-index: -1;
+      }
+
+      .loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 0%;
+        height: 3px;
+        background: linear-gradient(90deg, #4361ee, #4cc9f0);
+        z-index: 9999;
+        transition: width 0.2s;
+        box-shadow: 0 0 5px rgba(67, 97, 238, 0.5);
+      }
+
+      .login-container {
+        width: 100%;
+        max-width: 420px;
+        animation: fadeIn 0.6s ease;
+        transform: translateY(0);
+        z-index: 10;
+      }
+
+      .logo {
+        text-align: center;
+        margin-bottom: 30px;
+        user-select: none;
+      }
+
+      .logo h1 {
+        font-size: 2.8rem;
+        font-weight: 800;
+        background: linear-gradient(to right, white, #e0e0ff);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        letter-spacing: -0.5px;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      .logo p {
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 1.1rem;
+        margin-top: 8px;
+        font-weight: 300;
+      }
+
+      .login-card {
+        background: var(--card-bg);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.25);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+
+      .card-header {
+        padding: 32px 28px 24px;
+        text-align: center;
+      }
+
+      .card-header h2 {
+        font-size: 1.8rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: var(--text-color);
+      }
+
+      .card-header p {
+        color: #6c757f;
+        font-size: 1.05rem;
+      }
+
+      .login-form {
+        padding: 0 28px 28px;
+      }
+
+      .form-group {
+        margin-bottom: 22px;
+      }
+
+      .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 500;
+        color: #495057;
+        font-size: 0.95rem;
+        transition: all 0.3s;
+      }
+
+      .form-control {
+        width: 100%;
+        padding: 15px 18px;
+        border: 1px solid var(--input-border);
+        border-radius: 14px;
+        font-size: 1.05rem;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        background: rgba(248, 249, 252, 0.6);
+        border: 1px solid rgba(206, 212, 218, 0.7);
+        font-family: inherit;
+        outline: none;
+      }
+
+      .form-control:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .btn {
+        display: inline-block;
+        width: 100%;
+        padding: 15px;
+        background: var(--primary);
+        color: white;
+        border: none;
+        border-radius: 14px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        letter-spacing: 0.5px;
+        box-shadow: 0 4px 15px -3px rgba(67, 97, 238, 0.4);
+        border: 1px solid rgba(67, 97, 238, 0.2);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .btn:hover {
+        background: var(--primary-dark);
+        transform: translateY(-2px);
+        box-shadow: 0 7px 20px -4px rgba(67, 97, 238, 0.5);
+      }
+
+      .btn:active {
+        transform: translateY(0);
+        box-shadow: 0 3px 10px -2px rgba(67, 97, 238, 0.4);
+      }
+
+      .btn::after {
+        content: "";
+        position: absolute;
+        top: -50%;
+        left: -60%;
+        width: 20px;
+        height: 200%;
+        background: rgba(255, 255, 255, 0.3);
+        transform: rotate(30deg);
+        transition: all 0.8s;
+      }
+
+      .btn:hover::after {
+        left: 120%;
+      }
+
+      .form-note {
+        text-align: center;
+        margin-top: 22px;
+        color: #6c757f;
+        font-size: 0.95rem;
+      }
+
+      .alert {
+        padding: 14px 18px;
+        border-radius: 14px;
+        margin: 0 0 20px;
+        font-size: 0.95rem;
+        background: #fff5f5;
+        color: var(--error-color);
+        border: 1px solid #fbd5d5;
+        animation: alertFadeIn 0.3s ease;
+      }
+
+      .footer {
+        margin-top: 25px;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 0.85rem;
+        text-align: center;
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        max-width: 420px;
+      }
+
+      /* 动画效果 */
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(15px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes alertFadeIn {
+        from {
+          opacity: 0;
+          margin-top: -10px;
+        }
+        to {
+          opacity: 1;
+          margin-top: 0;
+        }
+      }
+
+      /* 移动端优化 */
+      @media (max-width: 480px) {
+        .logo h1 {
+          font-size: 2.2rem;
+        }
+
+        .card-header h2 {
+          font-size: 1.6rem;
+        }
+
+        .login-card {
+          border-radius: 18px;
+        }
+
+        .form-control,
+        .btn {
+          border-radius: 12px;
+          padding: 14px;
+        }
+      }
+
+      /* 在现有移动端优化基础上添加以下内容 */
+      @media (max-width: 480px) {
+        /* 增加整体间距，避免元素拥挤 */
+        .login-container {
+          width: 95%;
+          max-width: 100%;
+          padding: 15px;
+        }
+
+        /* 调整logo大小，确保在小屏幕上不会溢出 */
+        .logo {
+          margin-bottom: 20px;
+        }
+
+        .logo h1 {
+          font-size: 2rem;
+          line-height: 1.2;
+        }
+
+        /* 增加表单元素垂直间距 */
+        .form-group {
+          margin-bottom: 18px;
+        }
+
+        /* 调整输入框和按钮的尺寸 */
+        .form-control,
+        .btn {
+          width: 100%;
+          padding: 15px;
+          font-size: 1rem;
+        }
+
+        /* 为底部链接增加更多空间 */
+        .form-note {
+          margin-top: 25px;
+          padding-bottom: 15px;
+        }
+
+        /* 确保错误提示可见 */
+        .alert {
+          font-size: 0.9rem;
+          padding: 12px;
+          border-radius: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="loader" id="page-loader"></div>
+
+    <div class="login-container">
+      <div class="logo">
+        <h1>群星议会</h1>
+        <p>请勿JC，JCer将受制制裁</p>
+      </div>
+
+      <div class="login-card">
+        <div class="card-header">
+          <h2>欢迎回来</h2>
+          <p>请输入您的账户信息</p>
+        </div>
+
+        {% if error %}
+        <div class="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/login" class="login-form">
+          <div class="form-group">
+            <label for="username">用户名</label>
+            <input
+              type="text"
+              class="form-control"
+              id="username"
+              name="username"
+              placeholder="请输入用户名"
+              required
+              autofocus
+              autocomplete="username"
+            />
+          </div>
+          <div class="form-group">
+            <label for="password">密码</label>
+            <input
+              type="password"
+              class="form-control"
+              id="password"
+              name="password"
+              placeholder="请输入密码"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+
+          <button type="submit" class="btn">登录</button>
+
+          <div class="form-note">默认密码与用户名相同</div>
+        </form>
+      </div>
+    </div>
+
+    <div class="footer">© 2025 高朝 | 群星</div>
+
+    <script>
+      // 页面加载进度条
+      (function () {
+        const loader = document.getElementById("page-loader");
+        let progress = 0;
+        const timer = setInterval(() => {
+          if (progress >= 95) {
+            clearInterval(timer);
+            return;
+          }
+          progress += Math.random() * 10;
+          if (progress > 95) progress = 95;
+          loader.style.width = progress + "%";
+        }, 200);
+
+        // 所有资源加载完成后
+        window.addEventListener("load", () => {
+          loader.style.width = "100%";
+          setTimeout(() => {
+            loader.style.opacity = "0";
+            setTimeout(() => {
+              loader.style.display = "none";
+            }, 300);
+          }, 300);
+        });
+      })();
+
+      // 自动聚焦到用户名输入框
+      document.addEventListener("DOMContentLoaded", function () {
+        const usernameInput = document.getElementById("username");
+        if (usernameInput) {
+          usernameInput.focus();
+        }
+
+        // 表单提交时添加加载效果
+        const form = document.querySelector(".login-form");
+        form.addEventListener("submit", function () {
+          const button = this.querySelector('button[type="submit"]');
+          button.disabled = true;
+          button.innerHTML = "登录中...";
+        });
+      });
+    </script>
+  </body>
+</html>

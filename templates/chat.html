@@ -1,0 +1,3074 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+    <title>群星议会</title>
+    <style>
+      :root {
+        --primary: #4361ee;
+        --primary-dark: #3a56d4;
+        --bg-color: #f8f9ff;
+        --own-bg: #fff9db;
+        --other-bg: #e3f2fd;
+        --text-color: #2b2d42;
+        --input-bg: #f8f9fc;
+        --border-color: #e0e0f0;
+        --shadow: 0 4px 20px rgba(67, 97, 238, 0.08);
+        --message-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        --message-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
+        --username-color: #2c7873;
+        --time-color: #6c757f;
+        --status-online: #28a745;
+        --status-offline: #dc3545;
+        --status-warning: #ffc107;
+        --admin-bg: #f8f9ff;
+        --close-btn-size: 36px;
+        --close-btn-color: #6c757f;
+        --close-btn-hover-color: var(--primary);
+        --close-btn-bg-hover: rgba(67, 97, 238, 0.1);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        overflow: hidden;
+        touch-action: manipulation;
+        overscroll-behavior: none;
+        transition: all 0.3s ease;
+      }
+
+      .loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 0%;
+        height: 3px;
+        background: linear-gradient(90deg, #4361ee, #4cc9f0);
+        z-index: 9999;
+        transition: width 0.2s;
+        box-shadow: 0 0 5px rgba(67, 97, 238, 0.5);
+      }
+
+      .chat-container {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        max-width: 100%;
+        background-color: white;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        transition: transform 0.3s ease, opacity 0.3s ease;
+      }
+
+      .connection-status {
+        padding: 4px 12px;
+        font-size: 0.85rem;
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.3s ease;
+      }
+
+      .connection-status.online {
+        background-color: rgba(40, 167, 69, 0.1);
+        color: var(--status-online);
+      }
+
+      .connection-status.offline {
+        background-color: rgba(220, 53, 69, 0.1);
+        color: var(--status-offline);
+      }
+
+      .connection-status.warning {
+        background-color: rgba(255, 193, 7, 0.1);
+        color: var(--status-warning);
+      }
+
+      .connection-status .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 4px;
+        transition: all 0.3s ease;
+      }
+
+      .announcement-bubble {
+        position: fixed;
+        top: 100px;
+        /* 修改位置，位于用户菜单下方 */
+        right: 20px;
+        background: var(--primary);
+        color: white;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 16px;
+        box-shadow: 0 2px 10px rgba(67, 97, 238, 0.3);
+        cursor: pointer;
+        z-index: 100;
+        transition: all 0.3s ease;
+        animation: bubblePopIn 0.4s ease;
+      }
+
+      .announcement-bubble.hidden {
+        display: none;
+        /* 使用display: none替代动画隐藏 */
+      }
+
+      .announcement-bubble:hover {
+        transform: scale(1.1);
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.4);
+      }
+
+      .announcement-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        z-index: 1000;
+        overflow-y: auto;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      .announcement-modal.show {
+        opacity: 1;
+      }
+
+      .announcement-content-modal {
+        background: white;
+        border-radius: 16px;
+        max-width: 600px;
+        margin: 50px auto;
+        padding: 20px;
+        box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+        max-height: 80vh;
+        overflow-y: auto;
+        transform: translateY(20px);
+        opacity: 0;
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .announcement-modal.show .announcement-content-modal {
+        transform: translateY(0);
+        opacity: 1;
+      }
+
+      .announcement-close-modal {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        background: none;
+        border: none;
+        color: var(--close-btn-color);
+        cursor: pointer;
+        padding: 5px;
+        border-radius: 50%;
+        transition: all 0.2s;
+        width: var(--close-btn-size);
+        height: var(--close-btn-size);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
+      }
+
+      .announcement-close-modal:hover {
+        color: var(--close-btn-hover-color);
+        background: var(--close-btn-bg-hover);
+        transform: rotate(90deg);
+      }
+
+      .announcement-close-modal svg {
+        width: 18px;
+        height: 18px;
+        transition: transform 0.2s;
+      }
+
+      .announcement-close-modal:hover svg {
+        transform: scale(1.1);
+      }
+
+      .chat-header {
+        background: linear-gradient(120deg, var(--primary), #5e72eb);
+        color: white;
+        padding: 15px 20px;
+        box-shadow: 0 2px 10px rgba(67, 97, 238, 0.15);
+        transition: all 0.3s ease;
+      }
+
+      .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .header-title h2 {
+        font-weight: 600;
+        margin: 0;
+        font-size: 1.35rem;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+
+      .header-title p {
+        font-size: 0.85rem;
+        opacity: 0.9;
+        margin-top: 3px;
+        font-weight: 300;
+      }
+
+      .user-menu {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .username {
+        font-weight: 500;
+        font-size: 1.05rem;
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+      }
+
+      .dropdown {
+        position: relative;
+      }
+
+      .menu-toggle {
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        border: none;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+      }
+
+      .menu-toggle:hover {
+        background: rgba(255, 255, 255, 0.3);
+        transform: scale(1.05);
+      }
+
+      .dropdown-content {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 8px 30px -6px rgba(0, 0, 0, 0.15);
+        overflow: hidden;
+        min-width: 190px;
+        opacity: 0;
+        transform: translateY(10px);
+        visibility: hidden;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        z-index: 100;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      .dropdown-content.show {
+        opacity: 1;
+        transform: translateY(0);
+        visibility: visible;
+      }
+
+      .dropdown-content a {
+        display: flex;
+        align-items: center;
+        padding: 14px 18px;
+        color: #333;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        font-size: 1.05rem;
+        gap: 12px;
+      }
+
+      .dropdown-content a:hover {
+        background-color: rgba(67, 97, 238, 0.08);
+        color: var(--primary);
+      }
+
+      .dropdown-content a i {
+        font-size: 1.1rem;
+        width: 20px;
+        text-align: center;
+      }
+
+      .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 22px 20px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        background: linear-gradient(to bottom, #f8f9ff 0%, #ffffff 40px);
+        scroll-behavior: smooth;
+        transition: all 0.3s ease;
+      }
+
+      .message {
+        max-width: 75%;
+        padding: 15px 18px;
+        border-radius: 18px;
+        position: relative;
+        animation: messageAppear 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: var(--message-shadow);
+        transition: all 0.25s ease;
+        will-change: transform, box-shadow;
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      .message.appearing {
+        animation: messageAppear 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .message.entered {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .message:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--message-shadow-hover);
+      }
+
+      .message-own {
+        align-self: flex-end;
+        background-color: var(--own-bg);
+        border-bottom-right-radius: 6px;
+        padding-right: 45px; /* 从24px增加到45px，为时间戳和操作菜单留出足够空间 */
+        animation: slideInRight 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .message-other {
+        align-self: flex-start;
+        background-color: var(--other-bg);
+        border-bottom-left-radius: 6px;
+        animation: slideInLeft 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      .message-header {
+        font-weight: 600;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        min-height: 1.4rem;
+        min-width: 172px;
+      }
+
+      .message-header .username {
+        color: var(--username-color);
+        font-weight: bold;
+        margin-right: 6px;
+      }
+
+      .message-header .timestamp {
+        color: var(--time-color);
+        font-weight: normal;
+        position: relative;
+        left: -15px;
+      }
+
+      .message-content {
+        line-height: 1.55;
+        word-wrap: break-word;
+        font-size: 1.05rem;
+        padding-right: 2px;
+      }
+
+      .message-content p {
+        margin: 0 0 8px 0;
+      }
+
+      .message-content img {
+        max-width: 100%;
+        border-radius: 8px;
+        margin: 8px 0;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      }
+
+      .message-content a {
+        color: var(--primary);
+        text-decoration: none;
+        border-bottom: 1px dashed var(--primary);
+        transition: all 0.2s;
+      }
+
+      .message-content a:hover {
+        color: var(--primary-dark);
+        border-bottom: 1px solid var(--primary-dark);
+      }
+
+      .message-content pre {
+        background-color: #f1f3f5;
+        padding: 12px;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 10px 0;
+        font-family: "Courier New", monospace;
+        font-size: 0.95rem;
+        border: 1px solid #e9ecef;
+      }
+
+      .message-content code {
+        background-color: #f1f3f5;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: "Courier New", monospace;
+        font-size: 0.95rem;
+      }
+
+      /* 确保KaTeX公式可见 */
+      .katex {
+        font-size: 1.15em !important;
+      }
+
+      .katex-display {
+        margin: 0.5em 0 !important;
+      }
+
+      .chat-input {
+        padding: 16px 20px;
+        background-color: white;
+        border-top: 1px solid var(--border-color);
+        transition: all 0.3s ease;
+      }
+
+      .input-container {
+        display: flex;
+        gap: 12px;
+        align-items: flex-end;
+        position: relative;
+      }
+
+      #message-input {
+        flex: 1;
+        padding: 13px 16px;
+        border: 1px solid #ced4da;
+        border-radius: 24px;
+        font-size: 1.05rem;
+        resize: none;
+        max-height: 150px;
+        min-height: 24px;
+        outline: none;
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        line-height: 1.45;
+        background-color: var(--input-bg);
+        border: 1px solid rgba(206, 212, 218, 0.7);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+      }
+
+      #message-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+      }
+
+      #send-button {
+        background: var(--primary);
+        color: white;
+        border: none;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: 0 3px 10px rgba(67, 97, 238, 0.3);
+        position: relative;
+        overflow: hidden;
+        will-change: transform, box-shadow;
+      }
+
+      #send-button:hover {
+        background: var(--primary-dark);
+        transform: scale(1.08);
+        box-shadow: 0 5px 15px rgba(67, 97, 238, 0.4);
+      }
+
+      #send-button:active {
+        transform: scale(1.02);
+      }
+
+      #send-button svg {
+        width: 22px;
+        height: 22px;
+        transition: all 0.3s;
+      }
+
+      .input-hint {
+        text-align: center;
+        margin-top: 8px;
+        color: #777;
+        font-size: 0.82rem;
+        padding: 0 10px;
+        height: 18px;
+        overflow: hidden;
+        transition: all 0.3s;
+      }
+
+      /* 为输入框placeholder添加字体样式 */
+      .form-control::placeholder {
+        color: #6c757f;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", sans-serif;
+        opacity: 0.7;
+        font-size: 1.05rem;
+      }
+
+      /* 验证码模态框样式 */
+      #captcha-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        z-index: 2000;
+        justify-content: center;
+        align-items: center;
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+      }
+
+      #captcha-container {
+        background: white;
+        border-radius: 16px;
+        width: 320px;
+        padding: 25px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        transition: all 0.3s ease;
+        transform: scale(0.9);
+        opacity: 0;
+        max-width: 90vw;
+      }
+
+      #captcha-container h3 {
+        color: var(--primary);
+        margin: 0;
+        font-weight: 600;
+        font-size: 1.3rem;
+      }
+
+      #captcha-container p {
+        color: #495057;
+        margin-bottom: 20px;
+        line-height: 1.5;
+        font-size: 0.95rem;
+      }
+
+      #captcha-container .captcha-input-group {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+
+      #captcha-canvas {
+        display: block;
+        border: 1px solid #e0e0f0;
+        border-radius: 8px;
+        padding: 12px;
+        background: #f8f9ff;
+        width: 100%;
+        height: auto;
+      }
+
+      #refresh-captcha {
+        flex: 1;
+        background: #e9ecef;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 12px;
+        color: #495057;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #refresh-captcha:hover {
+        background: #e0e0f0;
+      }
+
+      #captcha-input {
+        flex: 2;
+        padding: 8px 12px;
+        border: 1px solid #ced4da;
+        border-radius: 8px;
+        font-size: 1.1rem;
+        text-align: center;
+        outline: none;
+        transition: all 0.2s;
+      }
+
+      #captcha-input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+      }
+
+      #submit-captcha {
+        background: var(--primary);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 2px 8px rgba(67, 97, 238, 0.2);
+        width: 100%;
+        margin-bottom: 10px;
+      }
+
+      #submit-captcha:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+      }
+
+      #captcha-error {
+        color: #dc3545;
+        margin: 8px 0 0;
+        font-size: 0.85rem;
+        height: 18px;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+
+      /* 为输入框placeholder添加字体样式 */
+      .form-control::placeholder {
+        color: #6c757f;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", sans-serif;
+        opacity: 0.7;
+        font-size: 1.05rem;
+      }
+
+      /* 在现有移动端适配基础上添加以下内容 */
+      @media (max-width: 768px) {
+        /* 调整整体布局 */
+        .chat-container {
+          height: 100vh;
+          border-radius: 0;
+        }
+
+        /* 优化消息区域 */
+        .chat-messages {
+          padding: 15px 10px;
+        }
+
+        .message {
+          max-width: 90%;
+          margin: 10px 0;
+        }
+
+        .message-own {
+          margin-left: auto;
+        }
+
+        .message-other {
+          margin-right: auto;
+        }
+
+        /* 调整消息内容样式 */
+        .message-content {
+          font-size: 0.95rem;
+          line-height: 1.5;
+        }
+
+        /* 优化时间戳显示 */
+        .timestamp {
+          font-size: 0.8rem;
+        }
+
+        /* 调整输入区域 */
+        .chat-input {
+          padding: 12px 15px;
+          background: white;
+        }
+
+        #message-input {
+          min-height: 44px;
+          padding: 10px 15px;
+          font-size: 1rem;
+          border-radius: 20px;
+        }
+
+        .input-hint {
+          font-size: 0.85rem;
+          line-height: 1.3;
+        }
+
+        /* 优化菜单按钮 */
+        .menu-toggle {
+          width: 40px;
+          height: 40px;
+          padding: 8px;
+        }
+
+        .dropdown-content {
+          right: 10px;
+          left: auto;
+        }
+
+        /* 调整公告气泡位置 */
+        .announcement-bubble {
+          top: 65px;
+          /* 移动端调整位置 */
+          right: 15px;
+          width: 32px;
+          height: 32px;
+          font-size: 14px;
+        }
+
+        /* 优化公告模态框 */
+        .announcement-modal-content {
+          width: 90%;
+          margin: 30px auto;
+          padding: 20px 15px;
+        }
+
+        .announcement-modal-content h2 {
+          font-size: 1.3rem;
+        }
+
+        /* 确保连接状态可见 */
+        .connection-status {
+          padding: 3px 10px;
+          font-size: 0.8rem;
+          border-radius: 4px;
+        }
+      }
+
+      /* 分区选择器样式 */
+      .channel-selector {
+        position: relative;
+        display: inline-block;
+        margin-right: 10px;
+      }
+
+      .channel-selector-btn {
+        background: rgba(255, 255, 255, 0.2);
+        border: none;
+        color: white;
+        padding: 6px 12px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: all 0.2s ease;
+      }
+
+      .channel-selector-btn:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+
+      .channel-dropdown {
+        display: none;
+        position: absolute;
+        right: 0;
+        background-color: #7fb4b6;
+        min-width: 200px;
+        box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.1);
+        z-index: 1000;
+        border-radius: 8px;
+        overflow: hidden;
+        top: 100%;
+        margin-top: 8px;
+        animation: dropdownAppear 0.2s ease;
+        max-height: 400px;
+        overflow-y: auto;
+      }
+
+      .channel-item {
+        padding: 10px 16px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .channel-item:hover {
+        background-color: #77d4c8;
+      }
+
+      .channel-item.active {
+        font-weight: 500;
+      }
+
+      .channel-name {
+        font-weight: 500;
+        margin-bottom: 3px;
+      }
+
+      .channel-desc {
+        font-size: 0.8rem;
+        color: #b5c5d4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 180px;
+      }
+
+      @keyframes dropdownAppear {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .message-actions {
+        position: absolute;
+        top: 4px;
+        right: 8px;
+        opacity: 0;
+        /* 默认完全透明 */
+        transition: opacity 0.2s ease-in-out;
+        /* 添加透明度过渡 */
+      }
+
+      .message:hover .message-actions {
+        opacity: 1;
+        /* 悬停时完全显示 */
+      }
+
+      .message-actions-btn {
+        background: none;
+        border: none;
+        color: #242424;
+        /* 颜色加深 */
+        cursor: pointer;
+        font-size: 18px;
+        padding: 2px 4px;
+        border-radius: 4px;
+        transition: background-color 0.2s ease;
+        /* 添加背景色过渡 */
+      }
+
+      .message-actions-btn:hover {
+        background-color: rgba(0, 0, 0, 0.1);
+        color: #000;
+        /* 悬停时颜色更深 */
+      }
+
+      .message-actions-menu {
+        position: absolute;
+        right: 0;
+        top: 28px;
+        /* 稍微向下移动，避免遮挡按钮 */
+        background-color: white;
+        border: 1px solid #eee;
+        border-radius: 6px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        z-index: 10;
+        padding: 5px 0;
+        min-width: 100px;
+
+        /* 动画效果的核心 */
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px);
+        /* 从稍微偏上的位置开始 */
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+      }
+
+      .message-actions-menu.show {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0);
+        /* 移动到最终位置 */
+      }
+
+      .message-actions-menu-item {
+        background: none;
+        border: none;
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 8px 12px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+        /* 添加背景色过渡 */
+      }
+
+      .message-actions-menu-item:hover {
+        background-color: #f5f5f5;
+      }
+      /* 引用块样式 */
+      .quote-block {
+        background-color: #f0f4f8;
+        border-left: 4px solid var(--primary);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 12px 0;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        overflow: hidden;
+        transition: all 0.2s ease;
+      }
+
+      .quote-block:hover {
+        background-color: #e6edf3;
+        transform: translateX(2px);
+      }
+
+      .quote-header {
+        color: var(--primary);
+        font-weight: bold;
+        margin-bottom: 8px;
+        font-size: 1.05rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .quote-header::before {
+        content: "「";
+        font-size: 1.3em;
+        color: var(--primary);
+        line-height: 0.8;
+      }
+
+      .quote-header::after {
+        content: "」";
+        font-size: 1.3em;
+        color: var(--primary);
+        line-height: 0.8;
+        margin-left: 6px;
+      }
+
+      .quote-content {
+        color: #495057;
+        line-height: 1.6;
+      }
+
+      /* 确保引用块内的Markdown元素正确显示 */
+      .quote-content p {
+        margin: 8px 0;
+      }
+
+      .quote-content pre {
+        background-color: #e9ecef;
+        border-radius: 6px;
+        padding: 10px;
+        margin: 8px 0;
+        overflow-x: auto;
+        font-size: 0.95rem;
+      }
+
+      .quote-content code {
+        background-color: #e9ecef;
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-family: "Courier New", monospace;
+      }
+
+      .quote-content blockquote {
+        border-left: 3px solid #adb5bd;
+        padding-left: 12px;
+        margin-left: 0;
+        color: #6c757d;
+      }
+
+      .quote-content img {
+        max-width: 100%;
+        border-radius: 4px;
+        margin: 8px 0;
+      }
+      /* 新增：删除按钮样式 */
+      .message-actions-menu-item.delete {
+        color: #dc3545;
+      }
+      .message-actions-menu-item.delete:hover {
+        background-color: rgba(220, 53, 69, 0.1);
+        color: #a71d2a;
+      }
+
+      /* 新增：右上角提示框样式 */
+      .toast-notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background-color: #28a745;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        z-index: 9999;
+        opacity: 0;
+        transform: translateY(-20px);
+        transition: all 0.4s cubic-bezier(0.215, 0.61, 0.355, 1);
+        font-size: 0.95rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .toast-notification.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .toast-notification.error {
+        background-color: #dc3545;
+      }
+      .profile-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        display: none;
+        z-index: 2000;
+        justify-content: center;
+        align-items: center;
+        backdrop-filter: blur(3px);
+      }
+      .profile-modal-content {
+        background: white;
+        border-radius: 16px;
+        width: 360px;
+        padding: 25px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        max-width: 90vw;
+      }
+      .profile-modal-content h3 {
+        color: var(--primary);
+        margin-top: 0;
+        margin-bottom: 20px;
+      }
+      .profile-modal-content .form-group {
+        margin-bottom: 20px;
+      }
+      .profile-modal-content label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 500;
+        color: #495057;
+      }
+      .profile-modal-content input[type="text"],
+      .profile-modal-content input[type="color"] {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #ced4da;
+        border-radius: 8px;
+        font-size: 1rem;
+        outline: none;
+        transition: all 0.2s;
+      }
+      .profile-modal-content input[type="color"] {
+        padding: 5px;
+        height: 45px;
+      }
+      .profile-modal-content input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+      }
+      .profile-modal-buttons {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 25px;
+      }
+      .profile-modal-buttons button {
+        padding: 10px 20px;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        font-weight: 500;
+        transition: all 0.2s;
+      }
+      .profile-modal-buttons .btn-save {
+        background-color: var(--primary);
+        color: white;
+      }
+      .profile-modal-buttons .btn-save:hover {
+        background-color: var(--primary-dark);
+      }
+      .profile-modal-buttons .btn-cancel {
+        background-color: #f1f3f5;
+        color: #495057;
+      }
+      .profile-modal-buttons .btn-cancel:hover {
+        background-color: #e9ecef;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="loader" id="page-loader"></div>
+    <!-- 用于存储数据的隐藏元素 -->
+    <div id="username" style="display: none"></div>
+    <div id="nickname" style="display: none"></div>
+    <div id="color" style="display: none"></div>
+    <div id="is-admin" style="display: none">false</div>
+    <div id="announcement" style="display: none"></div>
+    <div id="announcement-viewed" style="display: none">false</div>
+    <div id="last-view-time" style="display: none">0</div>
+    <div id="message-mode" style="display: none">auto</div>
+    <div id="latest-timestamp" style="display: none">0</div>
+    <div id="current-channel" style="display: none">default</div>
+    <!-- 验证码模态框 -->
+    <div id="captcha-modal">
+      <div id="captcha-container">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+          "
+        >
+          <h3>安全验证</h3>
+          <button
+            id="close-captcha"
+            style="
+              background: none;
+              border: none;
+              color: #6c757f;
+              font-size: 1.5rem;
+              cursor: pointer;
+              width: 32px;
+              height: 32px;
+              border-radius: 50%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              transition: all 0.2s;
+            "
+          >
+            &times;
+          </button>
+        </div>
+        <p>检测到频繁发送消息，请输入验证码以继续操作。</p>
+        <div style="display: flex; flex-direction: column; gap: 15px">
+          <canvas
+            id="captcha-canvas"
+            width="220"
+            height="70"
+            style="margin: 0 auto"
+          ></canvas>
+          <div class="captcha-input-group">
+            <input
+              type="text"
+              id="captcha-input"
+              maxlength="4"
+              placeholder="输入验证码"
+            />
+            <br />
+            <button id="refresh-captcha">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                style="margin-right: 5px; vertical-align: middle"
+              >
+                <path
+                  d="M21.54 10.46a9 9 0 0 0-9-9"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                ></path>
+                <path
+                  d="M3.46 10.46a9 9 0 0 1 9-9"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                ></path>
+                <polyline
+                  points="12 2 12 8 18 8"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></polyline>
+                <path
+                  d="M12 22v-6l-6-2"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+              刷新
+            </button>
+          </div>
+          <button id="submit-captcha">验证并发送</button>
+          <p id="captcha-error"></p>
+        </div>
+      </div>
+    </div>
+    <div class="profile-modal" id="profile-modal">
+      <div class="profile-modal-content">
+        <h3>修改个人资料</h3>
+        <div class="form-group">
+          <label for="nickname-input">昵称</label>
+          <input
+            type="text"
+            id="nickname-input"
+            maxlength="20"
+            placeholder="请输入你的新昵称"
+          />
+        </div>
+        <div class="form-group">
+          <label for="color-input">昵称颜色</label>
+          <input type="color" id="color-input" />
+        </div>
+        <div class="profile-modal-buttons">
+          <button class="btn-cancel" id="cancel-profile-update">取消</button>
+          <button class="btn-save" id="save-profile-update">保存</button>
+        </div>
+      </div>
+    </div>
+    <div class="chat-container">
+      <div class="connection-status offline" id="connection-status">
+        <span class="status-dot"></span>
+        <span id="connection-message">正在连接...</span>
+      </div>
+      <!-- 公告气泡 - 修改：移除hidden类，初始状态为显示但可能被JS隐藏 -->
+      <div class="announcement-bubble" id="announcement-bubble">!</div>
+      <!-- 公告模态框 -->
+      <div class="announcement-modal" id="announcement-modal">
+        <div class="announcement-content-modal">
+          <button
+            class="announcement-close-modal"
+            id="close-announcement-modal"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <h2 style="color: var(--primary); margin-bottom: 15px">公告</h2>
+          <div class="announcement-content" id="announcement-content-modal">
+            <!-- 内容将由JavaScript渲染 -->
+          </div>
+        </div>
+      </div>
+      <div class="chat-header">
+        <div class="header-content">
+          <a href="/" style="text-decoration: none; color: inherit">
+            <div class="header-title">
+              <h2>群星议会</h2>
+            </div>
+          </a>
+          <div class="user-menu">
+            <div class="channel-selector">
+              <button class="channel-selector-btn" id="channel-selector-btn">
+                <i class="fas fa-hashtag"></i>
+                <span id="current-channel-name">默认分区</span>
+                <i
+                  class="fas fa-chevron-down"
+                  style="font-size: 0.8rem; margin-left: 4px"
+                ></i>
+              </button>
+              <div class="channel-dropdown" id="channel-dropdown">
+                <!-- 分区列表将由JavaScript动态填充 -->
+              </div>
+            </div>
+            <span class="username" id="user-display-name"></span>
+            <div class="dropdown">
+              <button
+                class="menu-toggle"
+                id="menu-toggle"
+                aria-label="用户菜单"
+              >
+                ⋯
+              </button>
+              <div class="dropdown-content" id="dropdown-content">
+                <a href="#" id="profile-link"
+                  ><i class="fa-solid fa-gear"></i>修改资料</a
+                >
+                <a href="/change_password">
+                  <i class="fa-solid fa-hammer"></i>修改密码
+                </a>
+                <a href="/image-upload">
+                  <i class="fa-solid fa-image"></i>上传图片
+                </a>
+                <a href="/">
+                  <i class="fa-solid fa-left-long"></i>返回消息列表
+                </a>
+                <a href="/admin" id="admin-panel-link" style="display: none">
+                  <i class="fa-solid fa-crown"></i>管理面板
+                </a>
+                <a href="/logout">
+                  <i class="fa-solid fa-right-from-bracket"></i>退出
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-messages" id="chat-messages">
+        <!-- 消息将通过JavaScript动态加载 -->
+      </div>
+      <div class="chat-input">
+        <div class="input-container">
+          <textarea
+            id="message-input"
+            placeholder="输入消息..."
+            rows="1"
+            maxlength="1000"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+          ></textarea>
+          <button id="send-button" aria-label="发送消息">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+        <div class="input-hint">
+          按Enter发送，Shift+Enter换行 | 支持MD,html,LaTeX | 当前分区:
+          <span id="current-channel-hint">默认分区</span>
+        </div>
+      </div>
+    </div>
+    <!-- 加载必要的JS库 -->
+    <script src="/libs/marked.min.js"></script>
+    <script src="/libs/purify.min.js"></script>
+    <script src="/libs/socket.io.min.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://fastly.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css"
+    />
+    <script
+      defer
+      src="https://fastly.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"
+    ></script>
+    <script
+      defer
+      src="https://fastly.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"
+    ></script>
+    <script>
+      var lastTimestamp = 0;
+      var lastPollTime = 0;
+      var captchaRequired = false;
+      var isSending = false;
+      var lastSendTime = -114;
+      var socket = null;
+      var lastPollTime = -114;
+      var currentCaptcha = "";
+      // 全局变量
+      // +++ 修复：全局变量添加当前分区 +++
+      var currentChannel = "default"; // 当前分区
+      var messageMode = "auto"; // 确保这行存在，添加默认值
+      // 获取DOM元素
+      var chatMessages = document.getElementById("chat-messages");
+      var messageInput = document.getElementById("message-input");
+      var sendButton = document.getElementById("send-button");
+      var inputHint = document.querySelector(".input-hint");
+      var menuToggle = document.getElementById("menu-toggle");
+      var dropdownContent = document.getElementById("dropdown-content");
+      var connectionStatusEl = document.getElementById("connection-status");
+      var connectionMessageEl = document.getElementById("connection-message");
+      var announcementModal = document.getElementById("announcement-modal");
+      var closeAnnouncementModal = document.getElementById(
+        "close-announcement-modal"
+      );
+      var announcementBubble = document.getElementById("announcement-bubble");
+      var adminPanelLink = document.getElementById("admin-panel-link");
+      var userDisplayName = document.getElementById("user-display-name");
+      var channelSelectorBtn = document.getElementById("channel-selector-btn");
+      var channelDropdown = document.getElementById("channel-dropdown");
+      var currentChannelName = document.getElementById("current-channel-name");
+      var currentChannelHint = document.getElementById("current-channel-hint");
+      var pollingInterval = null;
+      // +++ 修复：移除冗余的 processedMessageIds +++
+      var processedMessages = {}; // 按分区存储已处理消息
+      var channelTimestamps = {};
+      // +++ 新增：UTC+8时区转换函数 +++
+      function formatToUTC8(datetimeStr) {
+        if (!datetimeStr) return datetimeStr;
+        try {
+          // 拆分日期和时间部分
+          const [datePart, timePart] = datetimeStr.split(" ");
+          const [year, month, day] = datePart.split("-");
+          const [hours, minutes, seconds] = timePart.split(":");
+          // 构造UTC时间（注意：月份需要-1，因为Date.UTC月份从0开始）
+          const utcDate = new Date(
+            Date.UTC(year, month - 1, day, hours, minutes, seconds)
+          );
+          // 转换为UTC+8时间（+8小时）
+          const utc8Date = new Date(utcDate.getTime());
+          // 格式化为"YYYY-MM-DD HH:MM:SS"格式
+          const pad = (n) => n.toString().padStart(2, "0");
+          return (
+            `${utc8Date.getFullYear()}-${pad(utc8Date.getMonth() + 1)}-${pad(
+              utc8Date.getDate()
+            )} ` +
+            `${pad(utc8Date.getHours())}:${pad(utc8Date.getMinutes())}:${pad(
+              utc8Date.getSeconds()
+            )}`
+          );
+        } catch (e) {
+          console.error("UTC+8时间转换错误", e, datetimeStr);
+          return datetimeStr; // 转换失败时返回原始字符串
+        }
+      }
+      // 初始化验证码UI
+      function initCaptchaUI() {
+        // 添加事件监听器
+        document
+          .getElementById("close-captcha")
+          .addEventListener("click", hideCaptchaModal);
+        document
+          .getElementById("refresh-captcha")
+          .addEventListener("click", generateCaptcha);
+        document
+          .getElementById("submit-captcha")
+          .addEventListener("click", verifyCaptcha);
+        document
+          .getElementById("captcha-input")
+          .addEventListener("keypress", function (e) {
+            if (e.key === "Enter") {
+              verifyCaptcha();
+            }
+          });
+        // 生成初始验证码
+        generateCaptcha();
+      }
+      // 生成验证码
+      function generateCaptcha() {
+        const canvas = document.getElementById("captcha-canvas");
+        const ctx = canvas.getContext("2d");
+        // 清空画布
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 生成随机4位数字
+        const chars = "0123456789";
+        currentCaptcha = "";
+        for (let i = 0; i < 4; i++) {
+          currentCaptcha += chars.charAt(
+            Math.floor(Math.random() * chars.length)
+          );
+        }
+        // 设置背景
+        ctx.fillStyle = "#f8f9ff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // 添加噪点
+        for (let i = 0; i < 50; i++) {
+          ctx.fillStyle = `rgba(${Math.random() * 255}, ${
+            Math.random() * 255
+          }, ${Math.random() * 255}, 0.3)`;
+          ctx.fillRect(
+            Math.random() * canvas.width,
+            Math.random() * canvas.height,
+            1,
+            1
+          );
+        }
+        // 添加干扰线
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = `rgba(${Math.random() * 255}, ${
+            Math.random() * 255
+          }, ${Math.random() * 255}, 0.3)`;
+          ctx.lineWidth = Math.random() * 2 + 1;
+          ctx.beginPath();
+          ctx.moveTo(
+            Math.random() * canvas.width,
+            Math.random() * canvas.height
+          );
+          ctx.lineTo(
+            Math.random() * canvas.width,
+            Math.random() * canvas.height
+          );
+          ctx.stroke();
+        }
+        // 绘制验证码字符
+        const fontSize = 36;
+        const xPadding = 20;
+        const charWidth = (canvas.width - 2 * xPadding) / 4;
+        for (let i = 0; i < 4; i++) {
+          // 随机颜色
+          const r = 60 + Math.floor(Math.random() * 100);
+          const g = 60 + Math.floor(Math.random() * 100);
+          const b = 60 + Math.floor(Math.random() * 100);
+          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          // 随机字体
+          ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+          // 随机旋转角度 (-15° 到 15°)
+          const angle = ((Math.random() - 0.5) * 30 * Math.PI) / 180;
+          // 计算字符位置
+          const x = xPadding + i * charWidth + charWidth / 2;
+          const y = canvas.height / 2 + fontSize / 3;
+          // 保存当前状态
+          ctx.save();
+          // 移动到旋转中心
+          ctx.translate(x, y);
+          // 旋转
+          ctx.rotate(angle);
+          // 绘制字符
+          ctx.fillText(currentCaptcha[i], 0, 0);
+          // 恢复状态
+          ctx.restore();
+        }
+      }
+      // 显示验证码模态框
+      function showCaptchaModal() {
+        const modal = document.getElementById("captcha-modal");
+        const container = document.getElementById("captcha-container");
+        modal.style.display = "flex";
+        setTimeout(() => {
+          container.style.transform = "scale(1)";
+          container.style.opacity = "1";
+        }, 10);
+        // 生成初始验证码
+        generateCaptcha();
+        document.getElementById("captcha-input").value = "";
+        document.getElementById("captcha-error").style.opacity = "0";
+        document.getElementById("captcha-error").textContent = "";
+        captchaRequired = true;
+      }
+      // 隐藏验证码模态框
+      function hideCaptchaModal() {
+        const modal = document.getElementById("captcha-modal");
+        const container = document.getElementById("captcha-container");
+        container.style.transform = "scale(0.9)";
+        container.style.opacity = "0";
+        setTimeout(() => {
+          modal.style.display = "none";
+          captchaRequired = false;
+        }, 300);
+      }
+      // 验证验证码
+      function verifyCaptcha() {
+        const userInput = document.getElementById("captcha-input").value.trim();
+        const errorElement = document.getElementById("captcha-error");
+        if (userInput === currentCaptcha) {
+          // 验证码正确，发送消息
+          hideCaptchaModal();
+          sendMessage(true); // 传递参数表示已通过验证码验证
+        } else {
+          // 验证码错误
+          errorElement.textContent = "验证码错误，请重试";
+          errorElement.style.opacity = "1";
+          generateCaptcha(); // 刷新验证码
+          document.getElementById("captcha-input").value = "";
+        }
+      }
+      // 初始化当前分区状态
+      function initChannelState(channel) {
+        if (!processedMessages[channel]) {
+          processedMessages[channel] = {};
+        }
+        if (!channelTimestamps[channel]) {
+          channelTimestamps[channel] = 0;
+        }
+      }
+      // 获取当前分区时间戳
+      function getCurrentTimestamp() {
+        return channelTimestamps[currentChannel] || 0;
+      }
+      // 更新当前分区时间戳
+      function updateCurrentTimestamp(timestamp) {
+        channelTimestamps[currentChannel] = Math.max(
+          channelTimestamps[currentChannel] || 0,
+          timestamp
+        );
+        lastTimestamp = channelTimestamps[currentChannel];
+      }
+      // 检查消息是否已处理（按分区）
+      function isMessageProcessed(message) {
+        if (!processedMessages[currentChannel]) return false;
+        return processedMessages[currentChannel][message.id] === true;
+      }
+      // 标记消息为已处理（按分区）
+      function markMessageAsProcessed(message) {
+        if (!processedMessages[currentChannel]) {
+          processedMessages[currentChannel] = {};
+        }
+        processedMessages[currentChannel][message.id] = true;
+      }
+      // 页面加载进度条
+      (function () {
+        const loader = document.getElementById("page-loader");
+        let progress = 0;
+        const timer = setInterval(() => {
+          if (progress >= 95) {
+            clearInterval(timer);
+            return;
+          }
+          progress += Math.random() * 10;
+          if (progress > 95) progress = 95;
+          loader.style.width = progress + "%";
+        }, 200);
+        // 所有资源加载完成后
+        window.addEventListener("load", () => {
+          loader.style.width = "100%";
+          setTimeout(() => {
+            loader.style.opacity = "0";
+            setTimeout(() => {
+              loader.style.display = "none";
+            }, 300);
+          }, 300);
+        });
+      })();
+      // 设置连接状态
+      function setConnectionStatus(status, message) {
+        connectionStatus = status;
+        // 更新UI
+        connectionStatusEl.className = "connection-status " + status;
+        connectionMessageEl.textContent = message;
+        // 更新状态点颜色
+        var statusDot = connectionStatusEl.querySelector(".status-dot");
+        if (statusDot) {
+          statusDot.style.backgroundColor =
+            status === "online"
+              ? "var(--status-online)"
+              : status === "warning"
+              ? "var(--status-warning)"
+              : "var(--status-offline)";
+        }
+      }
+      // 自动调整文本区域高度
+      function autoResize() {
+        if (!messageInput) return; // 修复: 确保元素存在
+        messageInput.style.height = "auto";
+        var newHeight = Math.min(messageInput.scrollHeight, 150);
+        messageInput.style.height = newHeight + "px";
+        // 检查是否接近最大高度
+        if (newHeight >= 120) {
+          inputHint.textContent =
+            "按Enter发送，Shift+Enter换行 | 支持Markdown、HTML和LaTeX";
+        } else {
+          inputHint.textContent =
+            "按Enter发送，Shift+Enter换行 | 支持Markdown、HTML和LaTeX";
+        }
+      }
+      // 初始化消息输入框
+      function initMessageInput() {
+        messageInput.addEventListener("input", autoResize);
+        messageInput.addEventListener("focus", function () {
+          // 确保滚动到底部
+          scrollToBottom();
+        });
+        sendButton.addEventListener("click", sendMessage);
+        // 处理Enter发送消息
+        messageInput.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+          }
+        });
+        // 自动聚焦并设置初始高度
+        setTimeout(function () {
+          messageInput.focus();
+          autoResize();
+        }, 100);
+      }
+      /**
+       * 在Markdown渲染前处理@quote{USER}{CONTENT}格式
+       * 使用临时占位符方法避免Markdown干扰
+       */
+      function processQuotesBeforeMarkdown(content) {
+        // 处理空内容和非字符串输入
+        if (!content || typeof content !== "string") {
+          console.warn("警告: 输入内容为空或非字符串类型");
+          return content || "";
+        }
+
+        // 用于存储引用的临时映射
+        const quoteMap = {};
+        let quoteId = 0;
+
+        /**
+         * 递归安全解析 @quote{USER}{CONTENT} 结构
+         */
+        function parseQuote(text) {
+          let result = "";
+          let i = 0;
+
+          while (i < text.length) {
+            // 检查是否开始引用
+            if (
+              text.substring(i, i + 7) === "@quote{" &&
+              (i === 0 || text[i - 1] !== "\\")
+            ) {
+              const startIdx = i;
+              i += 7; // 跳过 '@quote{'
+
+              // 解析用户名部分
+              let usernameStart = i;
+              let depth = 1; // 大括号嵌套深度
+
+              while (i < text.length && depth > 0) {
+                if (text[i] === "{") {
+                  depth++;
+                } else if (text[i] === "}") {
+                  // 关键检查：在减少深度前检查是否为 '}{' 分隔符
+                  if (
+                    depth === 1 &&
+                    i < text.length - 1 &&
+                    text[i + 1] === "{"
+                  ) {
+                    // 提取用户名
+                    const username = text.substring(usernameStart, i);
+
+                    // 跳过 '}{' 分隔符
+                    i += 2;
+
+                    // 解析内容部分
+                    let contentStart = i;
+                    depth = 1; // 重置深度
+
+                    while (i < text.length && depth > 0) {
+                      if (text[i] === "{") {
+                        depth++;
+                      } else if (text[i] === "}") {
+                        depth--;
+                      }
+                      i++;
+                    }
+
+                    // 提取内容（不包括最后一个 '}'）
+                    const quoteContent = text.substring(contentStart, i - 1);
+
+                    // 递归处理嵌套引用
+                    const processedContent = parseQuote(quoteContent);
+
+                    // 创建唯一ID
+                    const id = `quote_${quoteId++}`;
+                    quoteMap[id] = { username, content: processedContent };
+
+                    // 添加占位符到结果
+                    const placeholder = `<!--QUOTE_PLACEHOLDER_${id}-->`;
+                    result += placeholder;
+
+                    break; // 退出内容解析循环
+                  }
+
+                  // 减少深度
+                  depth--;
+                }
+                i++;
+              }
+
+              // 如果没有正确结束（未找到匹配的 '}{' 或结束 '}')
+              if (depth > 0) {
+                result += text.substring(startIdx, i);
+              }
+
+              continue;
+            }
+
+            // 普通字符，直接添加到结果
+            result += text[i];
+            i++;
+          }
+
+          return result;
+        }
+
+        // 替换所有引用为临时占位符
+        const withPlaceholders = parseQuote(content);
+
+        // 保存引用映射到全局变量，供后续渲染使用
+        if (!window.quoteMap) {
+          window.quoteMap = {};
+        }
+        Object.assign(window.quoteMap, quoteMap);
+
+        return withPlaceholders;
+      }
+      // 渲染Markdown内容
+      function renderMarkdown(content) {
+        // 处理空内容和非字符串输入
+        if (!content || typeof content !== "string") {
+          return content || "";
+        }
+
+        // 首先处理KaTeX公式，避免被Markdown干扰
+        const tempDiv = document.createElement("div");
+        tempDiv.textContent = content;
+        let processedContent = tempDiv.innerHTML;
+        //console.log("Processing content:", processedContent);
+        // === 关键修复：在marked渲染前处理引用 ===
+        processedContent = processQuotesBeforeMarkdown(processedContent);
+        //console.log("After processing quotes:", processedContent);
+        // 使用marked渲染Markdown
+        var renderedContent = marked.parse(processedContent);
+
+        Object.keys(window.quoteMap || {}).forEach((id) => {
+          const { username, content } = window.quoteMap[id];
+
+          // 递归渲染引用内容中的Markdown
+          const renderedQuoteContent = marked.parse(content);
+
+          // 创建引用HTML结构
+          const quoteElement = `
+      <div class="quote-block">
+        <div class="quote-header">${username}</div>
+        <div class="quote-content">${renderedQuoteContent}</div>
+      </div>
+    `;
+
+          // 使用正则替换HTML注释占位符（确保全局替换）
+          const placeholderRegex = new RegExp(
+            `<!--QUOTE_PLACEHOLDER_${id}-->`,
+            "g"
+          );
+          renderedContent = renderedContent.replace(
+            placeholderRegex,
+            quoteElement
+          );
+        });
+        // 使用DOMPurify清理HTML，防止XSS
+        renderedContent = DOMPurify.sanitize(renderedContent, {
+          ALLOWED_TAGS: [
+            "p",
+            "br",
+            "strong",
+            "b",
+            "em",
+            "i",
+            "u",
+            "s",
+            "strike",
+            "del",
+            "ul",
+            "ol",
+            "li",
+            "blockquote",
+            "pre",
+            "code",
+            "hr",
+            "a",
+            "img",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "table",
+            "thead",
+            "tbody",
+            "tr",
+            "th",
+            "td",
+            "div",
+            "span",
+          ],
+          ALLOWED_ATTR: [
+            "href",
+            "title",
+            "alt",
+            "src",
+            "width",
+            "height",
+            "align",
+            "cellpadding",
+            "cellspacing",
+            "class",
+            "style",
+          ],
+          ADD_URI_SAFE_ATTR: ["src", "href"],
+          ADD_DATA_URI: true,
+          FORBID_TAGS: [
+            "style",
+            "script",
+            "iframe",
+            "form",
+            "input",
+            "object",
+            "embed",
+          ],
+          FORBID_ATTR: [
+            "onerror",
+            "onload",
+            "onclick",
+            "onmouseover",
+            "onmouseout",
+            "onfocus",
+            "onblur",
+          ],
+          ALLOWED_URI_REGEXP: /^(?:(?:https?|ftp):|[^:/?#]*(?:[/?#]|$))/i,
+        });
+
+        return renderedContent;
+      }
+      // 渲染公告内容
+      function renderAnnouncement() {
+        var rawAnnouncement =
+          document.getElementById("announcement").textContent;
+        var announcementContentEl = document.getElementById(
+          "announcement-content-modal"
+        );
+        if (!announcementContentEl || !rawAnnouncement) return;
+        // 渲染Markdown
+        var renderedContent = renderMarkdown(rawAnnouncement);
+        announcementContentEl.innerHTML = renderedContent;
+        // 使用KaTeX渲染公式
+        if (typeof renderMathInElement === "function") {
+          renderMathInElement(announcementContentEl, {
+            delimiters: [
+              {
+                left: "$$",
+                right: "$$",
+                display: true,
+              },
+              {
+                left: "$",
+                right: "$",
+                display: false,
+              },
+              {
+                left: "\\(",
+                right: "\\)",
+                display: false,
+              },
+              {
+                left: "\\[",
+                right: "\\]",
+                display: true,
+              },
+            ],
+            throwOnError: false,
+          });
+        }
+      }
+      // 渲染已存在的消息
+      function renderExistingMessages() {
+        var messageElements = document.querySelectorAll(".message-content");
+        for (var i = 0; i < messageElements.length; i++) {
+          var messageContent = messageElements[i];
+          // 重新渲染Markdown
+          var originalContent = messageContent.getAttribute(
+            "data-original-content"
+          );
+          if (originalContent) {
+            var renderedContent = renderMarkdown(originalContent);
+            messageContent.innerHTML = renderedContent;
+            // 重新渲染KaTeX
+            if (typeof renderMathInElement === "function") {
+              renderMathInElement(messageContent, {
+                delimiters: [
+                  {
+                    left: "$$",
+                    right: "$$",
+                    display: true,
+                  },
+                  {
+                    left: "$",
+                    right: "$",
+                    display: false,
+                  },
+                  {
+                    left: "\\(",
+                    right: "\\)",
+                    display: false,
+                  },
+                  {
+                    left: "\\[",
+                    right: "\\]",
+                    display: true,
+                  },
+                ],
+                throwOnError: false,
+              });
+            }
+          }
+        }
+      }
+      // 初始化WebSocket连接
+      function initWebSocket() {
+        try {
+          // 检查浏览器是否支持WebSocket
+          if (!window.WebSocket) {
+            setConnectionStatus(
+              "warning",
+              "浏览器不支持WebSocket，使用轮询模式"
+            );
+            initPolling();
+            return;
+          }
+          setConnectionStatus("connecting", "正在连接WebSocket...");
+          // 创建WebSocket连接
+          var protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+          var socketUrl = protocol + "//" + window.location.host + "/";
+          socket = io(socketUrl, {
+            reconnection: true,
+            reconnectionAttempts: 10,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 20000,
+            transports: ["websocket", "polling"],
+            query: {
+              channel: currentChannel,
+            }, // 添加分区参数
+          });
+          // 连接成功
+          socket.on("connect", function () {
+            setConnectionStatus("online", "WebSocket连接成功");
+            socket.emit(
+              "join_channel",
+              {
+                channel: currentChannel,
+              },
+              function (ack) {
+                console.log(`连接成功后加入分区 ${currentChannel} 的房间`, ack);
+                // 获取新消息
+                fetchNewMessages().catch(console.error);
+              }
+            );
+            // 清除轮询（如果存在）
+            if (pollingInterval) {
+              clearInterval(pollingInterval);
+              pollingInterval = null;
+            }
+          });
+          // 连接错误
+          socket.on("connect_error", function (error) {
+            setConnectionStatus("warning", "WebSocket连接问题，尝试轮询...");
+            // 启动轮询作为回退
+            initPolling();
+          });
+          // 连接断开
+          socket.on("disconnect", function (reason) {
+            if (reason === "io server disconnect") {
+              // 服务器断开，尝试重新连接
+              setConnectionStatus("warning", "服务器断开连接，正在重试...");
+            } else {
+              // 网络断开，启动轮询
+              setConnectionStatus("warning", "网络断开，使用轮询模式");
+              initPolling();
+            }
+          });
+          // 接收新消息
+          socket.on("new_message", function (message) {
+            if (message.username === username) {
+              // 查找最近5秒内相似内容的临时消息
+              const tempMessages = document.querySelectorAll(
+                '.message[data-id^="temp_"]'
+              );
+              for (let i = 0; i < tempMessages.length; i++) {
+                const tempMsg = tempMessages[i];
+                const tempContentEl = tempMsg.querySelector(".message-content");
+                const originalContent =
+                  tempContentEl &&
+                  tempContentEl.getAttribute("data-original-content");
+
+                // 内容相似且时间接近（5秒内），视为同一条消息
+                if (
+                  originalContent &&
+                  originalContent.trim() === message.content.trim() &&
+                  Math.abs(
+                    Date.now() / 1000 - parseFloat(tempMsg.dataset.timestamp)
+                  ) < 5
+                ) {
+                  replaceLocalMessageId(tempMsg.dataset.id, message.id);
+                  return; // 不再添加新消息
+                }
+              }
+            }
+            // +++ 修复：只处理当前分区的消息 +++
+            if (message.channel !== currentChannel) {
+              console.log(
+                `忽略消息，不属于当前分区 ${currentChannel}:`,
+                message
+              );
+              return;
+            }
+            // 检查是否已处理
+            if (isMessageProcessed(message)) {
+              return;
+            }
+            // 更新最后时间戳
+            lastTimestamp = Math.max(lastTimestamp, message.timestamp);
+            // 添加消息
+            appendMessage(message, message.username === username);
+            // 标记为已处理
+            markMessageAsProcessed(message);
+          });
+          // 接收公告更新
+          socket.on("announcement_updated", function (content) {
+            document.getElementById("announcement").textContent = content;
+            renderAnnouncement();
+            // 修改：公告更新后总是显示气泡
+            var announcementBubble = document.getElementById(
+              "announcement-bubble"
+            );
+            if (announcementBubble && content.trim() !== "") {
+              announcementBubble.style.display = "flex";
+            }
+          });
+          socket.on("message_deleted", function (data) {
+            const messageId = data.id;
+            const messageElement = document.querySelector(
+              `.message[data-id="${messageId}"]`
+            );
+            if (messageElement) {
+              // 添加移除动画
+              messageElement.style.transition =
+                "opacity 0.3s ease, transform 0.3s ease, max-height 0.3s ease";
+              messageElement.style.opacity = "0";
+              messageElement.style.transform = "scale(0.95)";
+              messageElement.style.maxHeight = "0";
+              messageElement.style.padding = "0";
+              messageElement.style.margin = "0";
+              setTimeout(() => {
+                messageElement.remove();
+              }, 300);
+            }
+          });
+          socket.on("channel_joined", function (data) {
+            console.log("成功切换到分区:", data.channel);
+            // 确保当前分区匹配
+            if (data.channel === currentChannel) {
+              // 获取新消息
+              fetchNewMessages().catch(console.error);
+            }
+          });
+        } catch (error) {
+          setConnectionStatus("warning", "WebSocket初始化失败，使用轮询模式");
+          initPolling();
+        }
+      }
+      // 初始化轮询
+      function initPolling() {
+        // 清除现有轮询
+        if (pollingInterval) {
+          clearInterval(pollingInterval);
+        }
+        // 设置新的轮询
+        pollingInterval = setInterval(function () {
+          // 限制轮询频率（至少1秒）
+          var now = Date.now();
+          if (now - lastPollTime < 1000) {
+            return;
+          }
+          lastPollTime = now;
+          // 获取新消息
+          fetchNewMessages().catch(console.error);
+        }, 1000); // 每秒轮询一次
+        setConnectionStatus("warning", "使用轮询模式（每秒更新）");
+      }
+      // 获取新消息
+      function fetchNewMessages() {
+        // +++ 修复：添加当前分区参数 +++
+        const currentTs = getCurrentTimestamp();
+        var url =
+          "/get_messages?last_timestamp=" +
+          lastTimestamp +
+          "&channel=" +
+          encodeURIComponent(currentChannel);
+        return fetch(url)
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("HTTP错误! 状态: " + response.status);
+            }
+            return response.json();
+          })
+          .then(function (messages) {
+            // 过滤已处理的消息
+            var newMessages = messages.filter(function (msg) {
+              return (
+                !isMessageProcessed(msg) &&
+                msg.timestamp > currentTs - 0.001 &&
+                msg.channel === currentChannel
+              );
+            });
+            for (var i = 0; i < newMessages.length; i++) {
+              var message = newMessages[i];
+              if (message.username === username) {
+                // 查找最近5秒内相似内容的临时消息
+                const tempMessages = document.querySelectorAll(
+                  '.message[data-id^="temp_"]'
+                );
+                for (let i = 0; i < tempMessages.length; i++) {
+                  const tempMsg = tempMessages[i];
+                  const tempContentEl =
+                    tempMsg.querySelector(".message-content");
+                  const originalContent =
+                    tempContentEl &&
+                    tempContentEl.getAttribute("data-original-content");
+
+                  if (
+                    originalContent &&
+                    originalContent.trim() === message.content.trim() &&
+                    Math.abs(
+                      Date.now() / 1000 - parseFloat(tempMsg.dataset.timestamp)
+                    ) < 5
+                  ) {
+                    replaceLocalMessageId(tempMsg.dataset.id, message.id);
+                    continue;
+                  }
+                }
+              }
+              // 更新最后时间戳
+              lastTimestamp = Math.max(lastTimestamp, message.timestamp);
+              // 添加消息
+              appendMessage(message, message.username === username);
+              // 标记为已处理
+              markMessageAsProcessed(message);
+            }
+          });
+      }
+      function removeLocalMessage(tempId) {
+        const messages = document.querySelectorAll(".message");
+        for (let i = 0; i < messages.length; i++) {
+          if (messages[i].dataset.id === tempId) {
+            messages[i].remove();
+            break;
+          }
+        }
+      }
+      function replaceLocalMessageId(oldId, newId) {
+        const messageElement = document.querySelector(
+          `.message[data-id="${oldId}"]`
+        );
+        if (messageElement) {
+          messageElement.dataset.id = newId;
+          // 更新已处理消息记录
+          if (
+            processedMessages[currentChannel] &&
+            processedMessages[currentChannel][oldId]
+          ) {
+            processedMessages[currentChannel][newId] = true;
+            delete processedMessages[currentChannel][oldId];
+          }
+          // 更新消息元素中的ID标识
+          messageElement.id = `message-${newId}`;
+        }
+      }
+      // 发送消息
+      function sendMessage(forced = false) {
+        const now = Date.now();
+        // 检查是否需要验证码
+        if (captchaRequired && !forced) {
+          return; // 如果需要验证码但没有强制发送，直接返回
+        }
+        var content = messageInput.value.trim();
+        if (content === "" || isSending) return;
+        // 检查发送间隔
+        if (now - lastSendTime < 724.27 && !forced) {
+          showCaptchaModal();
+          return; // 阻止消息发送
+        }
+        // 更新上次发送时间
+        lastSendTime = now;
+        isSending = true;
+        sendButton.disabled = true;
+        // +++ 关键修复：乐观更新 - 立即添加本地消息 +++
+        const localMessage = {
+          id: "temp_" + Date.now(),
+          username: username,
+          nickname: nickname,
+          color: document.getElementById("color").textContent || "#2c7873",
+          content: content,
+          timestamp: Date.now() / 1000,
+          datetime: formatToUTC8(
+            new Date().toISOString().replace("T", " ").substring(0, 19)
+          ),
+          channel: currentChannel,
+        };
+        console.log("本地临时消息颜色:", localMessage.color);
+        // +++ 关键修复：先添加消息再标记为已处理 +++
+        // 先调用 appendMessage
+        appendMessage(localMessage, true);
+        scrollToBottom();
+        // 再标记为已处理
+        markMessageAsProcessed(localMessage);
+
+        // 准备表单数据
+        const formData = new FormData();
+        formData.append("content", content);
+        // +++ 修复：添加当前分区参数 +++
+        formData.append("channel", currentChannel);
+        // 发送到服务器
+        fetch("/send_message", {
+          method: "POST",
+          body: formData,
+        })
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("HTTP错误! 状态: " + response.status);
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            if (data.status === "success") {
+              // 清空输入框并重置高度
+              replaceLocalMessageId(localMessage.id, data.message.id);
+              messageInput.value = "";
+              messageInput.style.height = "auto";
+              autoResize();
+            }
+          })
+          .catch(function (error) {
+            console.error("发送消息失败:", error);
+            // +++ 关键修复：发送失败时移除临时消息 +++
+            removeLocalMessage(localMessage.id);
+            alert("发送消息失败: " + error.message);
+            // 检查是否需要验证码
+            if (error.message.includes("验证码")) {
+              captchaRequired = true;
+              showCaptchaModal();
+            }
+          })
+          .finally(function () {
+            isSending = false;
+            sendButton.disabled = false;
+            scrollToBottom();
+          });
+      }
+      // 添加消息到聊天窗口
+      // 修改appendMessage函数
+      function appendMessage(message, isOwn) {
+        // 检查是否已处理
+        if (isMessageProcessed(message)) {
+          return;
+        }
+        // 检查是否属于当前分区
+        if (message.channel !== currentChannel) {
+          return;
+        }
+        //console.log("----------------------");
+        // 保存原始内容用于重新渲染
+        const originalContent = message.content;
+        //console.log("添加消息:", message.content);
+        // 使用marked渲染Markdown（现在会先处理引用）
+        var renderedContent = renderMarkdown(originalContent);
+        //console.log("渲染后内容:", renderedContent);
+        const messagesContainer = document.getElementById("chat-messages");
+        const messageContainer = document.createElement("div");
+        messageContainer.className =
+          "message-container " + (isOwn ? "own" : "other");
+        var messageElement = document.createElement("div");
+        messageElement.className =
+          "message " + (isOwn ? "message-own" : "message-other") + " appearing";
+        messageElement.setAttribute("data-id", message.id);
+        messageElement.setAttribute("data-timestamp", message.timestamp);
+        // 保存原始内容用于重新渲染
+        messageElement.innerHTML =
+          '<div class="message-header">' +
+          '<span class="username" style="color:' +
+          (message.color || "#2c7873") +
+          ';">' +
+          escapeHtml(message.nickname || nickname || message.username) +
+          "</span>" +
+          '<span class="timestamp">' +
+          formatToUTC8(message.datetime) +
+          "</span>" +
+          "</div>" +
+          '<div class="message-content" data-original-content="' +
+          escapeHtml(originalContent) +
+          '">' +
+          renderedContent +
+          "</div>";
+
+        // 创建操作菜单 - 修复：正确使用 message-actions 类名和条件添加删除按钮
+        const actionsElement = document.createElement("div");
+        actionsElement.className = "message-actions"; // 修复：使用正确的类名
+
+        // 动态添加删除按钮（只有自己的消息才有删除选项）
+        const deleteButtonHtml = isOwn
+          ? '<button class="message-actions-menu-item delete" data-action="delete">删除</button>'
+          : "";
+
+        actionsElement.innerHTML = `
+  <button class="message-actions-btn" title="更多操作">...</button>
+  <div class="message-actions-menu">
+    <button class="message-actions-menu-item" data-action="quote">引用</button>
+    ${deleteButtonHtml}
+  </div>
+`;
+        messageElement.appendChild(actionsElement);
+        // 直接添加到消息容器
+        chatMessages.appendChild(messageElement);
+
+        // 触发动画
+        setTimeout(function () {
+          messageElement.classList.remove("appearing");
+          messageElement.classList.add("entered");
+        }, 10);
+
+        updateCurrentTimestamp(message.timestamp);
+
+        // === 关键修复：确保引用块内的公式也被渲染 ===
+        // 首先渲染主内容中的KaTeX
+        if (typeof renderMathInElement === "function") {
+          renderMathInElement(
+            messageElement.querySelector(".message-content"),
+            {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false },
+                { left: "\\(", right: "\\)", display: false },
+                { left: "\\[", right: "\\]", display: true },
+              ],
+              throwOnError: false,
+            }
+          );
+
+          // 再渲染引用块内的公式
+          const quoteBlocks = messageElement.querySelectorAll(".quote-content");
+          quoteBlocks.forEach((block) => {
+            renderMathInElement(block, {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false },
+                { left: "\\(", right: "\\)", display: false },
+                { left: "\\[", right: "\\]", display: true },
+              ],
+              throwOnError: false,
+            });
+          });
+        }
+      }
+      function initProfileModal() {
+        const profileModal = document.getElementById("profile-modal");
+        const profileLink = document.getElementById("profile-link");
+        const cancelBtn = document.getElementById("cancel-profile-update");
+        const saveBtn = document.getElementById("save-profile-update");
+        const nicknameInput = document.getElementById("nickname-input");
+        const colorInput = document.getElementById("color-input");
+
+        profileLink.addEventListener("click", (e) => {
+          e.preventDefault();
+          // 从隐藏div或全局变量获取当前值并填充
+          nicknameInput.value = document.getElementById("nickname").textContent;
+          colorInput.value = document.getElementById("color").textContent;
+          profileModal.style.display = "flex";
+          dropdownContent.classList.remove("show"); // 关闭下拉菜单
+        });
+
+        cancelBtn.addEventListener("click", () => {
+          profileModal.style.display = "none";
+        });
+
+        profileModal.addEventListener("click", (e) => {
+          if (e.target === profileModal) {
+            profileModal.style.display = "none";
+          }
+        });
+
+        saveBtn.addEventListener("click", () => {
+          const newNickname = nicknameInput.value.trim();
+          const newColor = colorInput.value;
+
+          if (!newNickname) {
+            showToast("昵称不能为空", true);
+            return;
+          }
+
+          fetch("/update_profile", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              nickname: newNickname,
+              color: newColor,
+            }),
+          })
+            .then((response) => response.json())
+            .then((data) => {
+              if (data.status === "success") {
+                showToast("个人资料更新成功！");
+                // 更新前端显示
+                document.getElementById("nickname").textContent = newNickname;
+                document.getElementById("color").textContent = newColor;
+                document.getElementById("user-display-name").textContent =
+                  newNickname;
+                profileModal.style.display = "none";
+              } else {
+                showToast(data.error || "更新失败", true);
+              }
+            })
+            .catch((error) => {
+              showToast("请求失败，请检查网络连接", true);
+              console.error("更新个人资料失败:", error);
+            });
+        });
+      }
+      // 转义HTML特殊字符
+      function escapeHtml(unsafe) {
+        return unsafe
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "<")
+          .replace(/>/g, ">")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+      // 滚动到底部
+      function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+      // 切换下拉菜单（点击触发，适合移动端）
+      function toggleDropdown() {
+        dropdownContent.classList.toggle("show");
+      }
+      // 点击页面其他地方关闭下拉菜单
+      function closeDropdownOnClickOutside(e) {
+        if (
+          !menuToggle.contains(e.target) &&
+          !dropdownContent.contains(e.target)
+        ) {
+          dropdownContent.classList.remove("show");
+        }
+      }
+      // 初始化连接
+      function initConnection() {
+        // 根据用户偏好选择模式
+        if (
+          messageMode === "websocket" ||
+          (messageMode === "auto" && window.WebSocket)
+        ) {
+          initWebSocket();
+        } else {
+          initPolling();
+        }
+      }
+      // 加载用户分区
+      function loadUserChannels() {
+        fetch("/get_user_channels")
+          .then((response) => response.json())
+          .then((data) => {
+            renderChannelList(data.channels);
+          })
+          .catch((error) => {
+            console.error("加载分区列表失败:", error);
+          });
+      }
+      // 渲染分区列表
+      function renderChannelList(channels) {
+        channelDropdown.innerHTML = "";
+        channels.forEach((channel) => {
+          const channelItem = document.createElement("div");
+          channelItem.className =
+            "channel-item" + (channel.id === currentChannel ? " active" : "");
+          channelItem.dataset.channel = channel.id;
+          // 显示友好名称
+          const displayName =
+            channel.id === "default" ? "默认分区" : channel.name;
+          const description = channel.description || "无描述";
+          channelItem.innerHTML = `
+                    <div class="channel-name">${displayName}</div>
+                    <div class="channel-desc">${description}</div>
+                `;
+          channelItem.addEventListener("click", function () {
+            const channelId = this.dataset.channel;
+            switchChannel(channelId);
+          });
+          channelDropdown.appendChild(channelItem);
+        });
+      }
+      // 更新当前显示的分区名称
+      function updateCurrentChannelDisplay(channelName) {
+        // 显示友好名称
+        const displayName =
+          channelName === "default" ? "默认分区" : channelName;
+        currentChannelName.textContent = displayName;
+        currentChannelHint.textContent = displayName;
+      }
+      // 切换分区
+      function switchChannel(channelId) {
+        // 更新URL
+        const newUrl = `/chat?channel=${encodeURIComponent(channelId)}`;
+        window.history.pushState({}, "", newUrl);
+        const oldChannel = currentChannel;
+        // 更新当前分区
+        currentChannel = channelId;
+        initChannelState(currentChannel);
+        // 更新显示
+        updateCurrentChannelDisplay(channelId);
+        // 隐藏下拉菜单
+        channelDropdown.style.display = "none";
+        // 重新加载消息
+        fetch("/chat-data?channel=" + encodeURIComponent(channelId))
+          .then((response) => response.json())
+          .then((data) => {
+            // 更新隐藏元素
+            document.getElementById("current-channel").textContent = channelId;
+            document.getElementById("latest-timestamp").textContent =
+              data.latest_timestamp;
+            // 清空消息列表
+            chatMessages.innerHTML = "";
+            // 渲染新分区的消息
+            data.messages.forEach(function (message) {
+              // +++ 修复：只渲染当前分区的消息 +++
+              if (message.channel === channelId) {
+                appendMessage(message, message.username === data.username);
+                if (message.timestamp > lastTimestamp) {
+                  lastTimestamp = message.timestamp;
+                }
+              }
+            });
+            // 滚动到底部
+            scrollToBottom();
+            // 通知服务器切换分区（用于WebSocket）
+            if (socket) {
+              socket.emit(
+                "join_channel",
+                {
+                  channel: channelId,
+                },
+                function (ack) {
+                  console.log(`成功加入分区 ${channelId} 的房间`, ack);
+                  // +++ 关键修复：立即获取新消息 +++
+                  fetchNewMessages().catch(console.error);
+                }
+              );
+            }
+            // +++ 关键修复：如果WebSocket未连接，使用轮询 +++
+            if (!socket) {
+              initPolling();
+              fetchNewMessages().catch(console.error);
+            }
+          })
+          .catch((error) => {
+            console.error("切换分区失败:", error);
+            currentChannel = oldChannel;
+            updateCurrentChannelDisplay(oldChannel);
+            alert("切换分区失败，请重试");
+          });
+      }
+      // 检查URL中的分区参数
+      function checkUrlChannelParam() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const channelParam = urlParams.get("channel");
+        if (channelParam) {
+          // 验证分区名称格式
+          if (/^[a-zA-Z0-9_-]{1,32}$/.test(channelParam)) {
+            currentChannel = channelParam;
+          }
+        }
+      }
+      /*function renderQuotes(content) {
+        // 递归解析@quote{USER}{CONTENT}结构
+        function parseQuote(text) {
+          const quoteRegex =
+            /@quote\{([^{}]*)\}\{((?:[^{}]*|\{(?:[^{}]*|\{[^{}]*\})*\})*)\}/;
+          let match = quoteRegex.exec(text);
+
+          if (!match) return text;
+
+          const fullMatch = match[0];
+          const username = match[1];
+          let quoteContent = match[2];
+
+          // 处理嵌套的引用
+          if (quoteContent.includes("@quote{")) {
+            quoteContent = parseQuote(quoteContent);
+          }
+
+          // 创建引用HTML结构
+          const quoteElement = `
+      <div class="quote-block">
+        <div class="quote-header">${username}</div>
+        <div class="quote-content">${quoteContent}</div>
+      </div>
+    `;
+
+          // 替换原始匹配并递归处理剩余内容
+          const remainingText = text.replace(fullMatch, quoteElement);
+          return parseQuote(remainingText);
+        }
+
+        // 开始解析
+        return parseQuote(content);
+      }*/
+      //Need to remove
+      function initMessageActions() {
+        const chatContainer = document.getElementById("chat-messages");
+
+        chatContainer.addEventListener("click", function (e) {
+          // --- 处理菜单打开/关闭 ---
+          const menuBtn = e.target.closest(".message-actions-btn");
+          if (menuBtn) {
+            // 阻止事件冒泡，防止触发下面的全局关闭逻辑
+            e.stopPropagation();
+            const menu = menuBtn.nextElementSibling;
+            // 关闭其他所有已打开的菜单
+            document
+              .querySelectorAll(".message-actions-menu.show")
+              .forEach((m) => {
+                if (m !== menu) {
+                  m.classList.remove("show");
+                }
+              });
+            // 切换当前菜单
+            menu.classList.toggle("show");
+            return;
+          }
+
+          // --- 处理引用操作 ---
+          const quoteBtn = e.target.closest('[data-action="quote"]');
+          if (quoteBtn) {
+            e.stopPropagation();
+            const messageElement = quoteBtn.closest(".message");
+            const contentElement =
+              messageElement.querySelector(".message-content");
+
+            // 获取原始内容（保留Markdown和LaTeX原始格式）
+            const originalContent =
+              contentElement.getAttribute("data-original-content") ||
+              contentElement.textContent;
+
+            // 获取用户名
+            const usernameElement = messageElement.querySelector(".username");
+            const username = usernameElement
+              ? usernameElement.textContent.trim()
+              : "用户";
+
+            // 清理内容 - 保留Markdown和LaTeX结构
+            let cleanContent = originalContent
+              //.replace(/\n+/g, " ") // 将多个换行转为空格，但保留单个换行的语义
+              .trim()
+              .substring(0, 1000); // 限制长度，避免过长
+
+            // 生成@quote格式的引用
+            const quoteText = `@quote{${username}}{${cleanContent}}\n`;
+
+            // 插入到输入框
+            const messageInput = document.getElementById("message-input");
+            const currentValue = messageInput.value;
+            const cursorPos = messageInput.selectionStart;
+
+            // 在光标位置插入引用
+            messageInput.value =
+              currentValue.substring(0, cursorPos) +
+              quoteText +
+              currentValue.substring(cursorPos);
+
+            // 调整光标位置到引用之后
+            const newPosition = cursorPos + quoteText.length;
+            messageInput.selectionStart = newPosition;
+            messageInput.selectionEnd = newPosition;
+
+            // 调整输入框高度
+            autoResizeTextarea(messageInput);
+            messageInput.focus();
+
+            // 关闭菜单
+            quoteBtn.closest(".message-actions-menu").classList.remove("show");
+            return;
+          }
+          const deleteBtn = e.target.closest('[data-action="delete"]');
+          if (deleteBtn) {
+            e.stopPropagation();
+            const messageElement = deleteBtn.closest(".message");
+            const messageId = messageElement.dataset.id;
+
+            // 发送删除请求
+            fetch("/delete_user_message", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ id: messageId }),
+            })
+              .then((response) => response.json())
+              .then((data) => {
+                if (data.status === "success") {
+                  showToast(data.message);
+                  // 消息将通过WebSocket事件移除
+                } else {
+                  showToast(data.error || "删除失败", true);
+                }
+              })
+              .catch((error) => {
+                showToast("网络错误，删除失败", true);
+                console.error("删除消息时出错:", error);
+              });
+
+            // 关闭菜单
+            deleteBtn.closest(".message-actions-menu").classList.remove("show");
+            return;
+          }
+        });
+
+        // --- 点击页面其他地方关闭菜单 ---
+        document.addEventListener("click", function () {
+          document
+            .querySelectorAll(".message-actions-menu.show")
+            .forEach((menu) => {
+              menu.classList.remove("show");
+            });
+        });
+      }
+      function autoResizeTextarea(textarea) {
+        if (!textarea) return;
+        // 重置高度以正确计算滚动高度
+        textarea.style.height = "auto";
+        // 设置为滚动高度
+        textarea.style.height = textarea.scrollHeight + "px";
+      }
+      function showToast(message, isError = false) {
+        const toast = document.createElement("div");
+        toast.className = `toast-notification ${isError ? "error" : ""}`;
+        toast.innerHTML = `
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            ${
+              isError
+                ? '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>'
+                : '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>'
+            }
+          </svg>
+          <span>${message}</span>
+        `;
+        document.body.appendChild(toast);
+
+        // 触发显示动画
+        setTimeout(() => {
+          toast.classList.add("show");
+        }, 10);
+
+        // 3秒后自动隐藏
+        setTimeout(() => {
+          toast.classList.remove("show");
+          // 动画结束后移除元素
+          toast.addEventListener("transitionend", () => toast.remove());
+        }, 3000);
+      }
+      // 初始化
+      function init() {
+        initChannelState(currentChannel);
+        initMessageActions();
+        // 从隐藏元素获取数据
+        username = document.getElementById("username").textContent;
+        nickname = document.getElementById("nickname").textContent;
+        is_admin = document.getElementById("is-admin").textContent === "true";
+        var announcementViewed = document.getElementById(
+          "announcement-viewed"
+        ).textContent;
+        // +++ 修复：获取当前分区 +++
+        currentChannel =
+          document.getElementById("current-channel").textContent || "default";
+        messageMode =
+          document.getElementById("message-mode").textContent || "auto";
+
+        // 更新显示名称
+        userDisplayName.textContent = nickname || username;
+        // 设置管理员面板链接可见性
+        document.getElementById("admin-panel-link").style.display = is_admin
+          ? "block"
+          : "none";
+        // +++ 修复：更新分区显示 +++
+        updateCurrentChannelDisplay(currentChannel);
+
+        // 首先渲染公告
+        renderAnnouncement();
+        // 修改：总是显示公告气泡（只要公告内容不为空）
+        var announcementContent =
+          document.getElementById("announcement").textContent;
+        var announcementBubble = document.getElementById("announcement-bubble");
+        if (
+          announcementBubble &&
+          announcementContent &&
+          announcementContent.trim() !== ""
+        ) {
+          announcementBubble.style.display = "flex";
+        }
+        // 渲染已存在的消息
+        renderExistingMessages();
+        initMessageInput();
+        // 初始化验证码UI
+        initCaptchaUI();
+        // 初始化个人资料模态框
+        initProfileModal();
+        // 初始化连接
+        initConnection();
+        // 公告模态框关闭事件
+        if (closeAnnouncementModal) {
+          closeAnnouncementModal.addEventListener("click", function () {
+            announcementModal.classList.remove("show");
+            setTimeout(function () {
+              announcementModal.style.display = "none";
+            }, 300);
+          });
+        }
+        // 修改：添加公告气泡点击事件
+        if (announcementBubble) {
+          announcementBubble.addEventListener("click", function () {
+            // 点击后临时隐藏气泡
+            announcementBubble.style.display = "none";
+            // 显示模态框
+            announcementModal.style.display = "block";
+            setTimeout(function () {
+              announcementModal.classList.add("show");
+            }, 10);
+          });
+        }
+        // 点击模态框外部关闭
+        announcementModal.addEventListener("click", function (e) {
+          if (e.target === announcementModal) {
+            announcementModal.classList.remove("show");
+            setTimeout(function () {
+              announcementModal.style.display = "none";
+            }, 300);
+          }
+        });
+        // 下拉菜单点击触发（适合移动端）
+        if (menuToggle) {
+          menuToggle.addEventListener("click", toggleDropdown);
+        }
+        // 点击页面其他地方关闭下拉菜单
+        document.addEventListener("click", closeDropdownOnClickOutside);
+        // 监听窗口大小变化
+        window.addEventListener("resize", scrollToBottom);
+        // 初始滚动到底部
+        scrollToBottom();
+        // +++ 新增：分区选择器事件 +++
+        // 分区选择器事件
+        channelSelectorBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          channelDropdown.style.display =
+            channelDropdown.style.display === "block" ? "none" : "block";
+        });
+        // 点击页面其他区域关闭分区下拉菜单
+        document.addEventListener("click", function (e) {
+          if (
+            channelDropdown.style.display === "block" &&
+            !channelDropdown.contains(e.target) &&
+            !channelSelectorBtn.contains(e.target)
+          ) {
+            channelDropdown.style.display = "none";
+          }
+        });
+        // 监听URL变化（例如浏览器后退/前进按钮）
+        window.addEventListener("popstate", function () {
+          const channel =
+            new URLSearchParams(window.location.search).get("channel") ||
+            "default";
+          if (channel !== currentChannel) {
+            switchChannel(channel);
+          }
+        });
+      }
+      // 获取聊天数据
+      fetch("/chat-data")
+        .then((response) => {
+          // 检查HTTP状态码
+          if (!response.ok) {
+            throw new Error(`HTTP错误! 状态: ${response.status}`);
+          }
+          return response.json();
+        })
+        .then((data) => {
+          // 设置隐藏元素的值
+          document.getElementById("username").textContent = data.username;
+          document.getElementById("nickname").textContent = data.nickname;
+          document.getElementById("color").textContent = data.color;
+          document.getElementById("is-admin").textContent = data.is_admin;
+          document.getElementById("announcement").textContent =
+            data.announcement;
+          document.getElementById("announcement-viewed").textContent =
+            data.announcement_viewed;
+          document.getElementById("last-view-time").textContent =
+            data.last_view_time;
+          document.getElementById("message-mode").textContent =
+            data.message_mode;
+          document.getElementById("latest-timestamp").textContent =
+            data.latest_timestamp;
+          const urlParams = new URLSearchParams(window.location.search);
+          const channelFromUrl = urlParams.get("channel");
+          if (channelFromUrl) {
+            currentChannel = channelFromUrl;
+          } else {
+            currentChannel = "default";
+          }
+          document.getElementById("current-channel").textContent =
+            currentChannel || "default";
+          console.log("分区:", currentChannel);
+          // 保存初始时间戳
+          lastTimestamp = parseFloat(data.latest_timestamp) || 0;
+          initChannelState(currentChannel);
+
+          // 渲染消息
+          const messagesContainer = document.getElementById("chat-messages");
+          messagesContainer.innerHTML = "";
+          data.messages.forEach(function (message) {
+            // +++ 修复：只渲染当前分区的消息 +++
+            if (message.channel === currentChannel) {
+              // 使用appendMessage渲染消息
+              appendMessage(message, message.username === data.username);
+            }
+          });
+
+          // 初始化应用
+          init();
+          // +++ 新增：加载用户分区 +++
+          loadUserChannels();
+          // +++ 新增：检查URL中的分区参数 +++
+          checkUrlChannelParam();
+        })
+        .catch((error) => {
+          console.error("获取聊天数据失败详情:", error);
+          document.getElementById("connection-message").textContent =
+            "加载数据失败，请重试";
+          document.getElementById("connection-status").className =
+            "connection-status offline";
+        });
+    </script>
+  </body>
+</html>

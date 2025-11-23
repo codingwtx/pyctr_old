@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理面板</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>管理面板</h1>
+            <div class="user-info">
+                <span>当前登录: <span id="username">{{ username }}</span></span>
+                <a href="/image-upload" class="btn">用户面板</a>
+                <a href="/admin/manage-users-quota" class="btn">用户管理</a>
+            </div>
+        </div>
+        
+        <div class="search-bar">
+            <input type="text" id="search-images" placeholder="搜索图片...">
+            <button class="btn" id="search-button">搜索</button>
+        </div>
+        
+        <div class="filter-options">
+            <div class="filter-option">
+                <label for="filter-user">按用户筛选:</label>
+                <select id="filter-user">
+                    <option value="all">所有用户</option>
+                    <!-- 用户选项将由JavaScript动态填充 -->
+                </select>
+            </div>
+            <div class="filter-option">
+                <label for="filter-date">排序方式:</label>
+                <select id="filter-date">
+                    <option value="newest">最新优先</option>
+                    <option value="oldest">最旧优先</option>
+                </select>
+            </div>
+        </div>
+        
+        <div id="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="alert">
+                        {% for category, message in messages %}
+                            <p>{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+        
+        <h2>所有已上传图片</h2>
+        
+        {% if images|length == 0 %}
+        <div class="empty-state">
+            <h2>没有找到图片</h2>
+            <p>目前还没有用户上传图片。</p>
+        </div>
+        {% else %}
+        <div class="images-grid" id="images-grid">
+            {% for upload in images %}
+            <div class="image-card" data-username="{{ upload.username }}" data-filename="{{ upload.filename }}">
+                <img src="/uploads/images/{{ upload.filename }}" alt="{{ upload.filename }}" class="image-preview">
+                <div class="image-info">
+                    <div class="image-filename">{{ upload.filename }}</div>
+                    <div class="image-user">用户: {{ upload.username }}</div>
+                    <div class="image-date">上传时间: {{ upload.date }}</div>
+                    <div class="image-size">文件大小: {{ (upload.size / 1024) | round(2) }} KB</div>
+                    <div class="image-markdown">![{{ upload.filename }}]({{ url_for('uploaded_image', filename=upload.filename, _external=True) }})</div>
+                    <div class="image-actions">
+                        <button class="btn copy-markdown" 
+                                data-clipboard-text="![{{ upload.filename }}]({{ url_for('uploaded_image', filename=upload.filename, _external=True) }})">
+                            复制Markdown
+                        </button>
+                        <form action="/delete/{{ upload.filename }}" method="post" style="display: inline;">
+                            <button type="submit" class="btn delete-btn" 
+                                    onclick="return true">
+                                删除
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.8/clipboard.min.js"></script>
+    <script>
+        // 初始化 Clipboard.js
+        new ClipboardJS('.copy-markdown');
+        
+        // 复制按钮交互
+        document.querySelectorAll('.copy-markdown').forEach(button => {
+            button.addEventListener('click', function() {
+                this.textContent = '已复制!';
+                setTimeout(() => {
+                    this.textContent = '复制Markdown';
+                }, 2000);
+            });
+        });
+        
+        // 搜索功能
+        document.getElementById('search-button').addEventListener('click', function() {
+            filterImages();
+        });
+        
+        document.getElementById('search-images').addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') {
+                filterImages();
+            }
+        });
+        
+        // 排序功能
+        document.getElementById('filter-date').addEventListener('change', function() {
+            sortImages();
+        });
+        
+        // 填充用户筛选选项
+        function populateUserFilter() {
+            const filterUser = document.getElementById('filter-user');
+            const users = new Set();
+            
+            document.querySelectorAll('.image-card').forEach(card => {
+                const username = card.dataset.username;
+                users.add(username);
+            });
+            
+            users.forEach(username => {
+                const option = document.createElement('option');
+                option.value = username;
+                option.textContent = username;
+                filterUser.appendChild(option);
+            });
+        }
+        
+        // 过滤图片
+        function filterImages() {
+            const searchTerm = document.getElementById('search-images').value.toLowerCase();
+            const selectedUser = document.getElementById('filter-user').value;
+            
+            document.querySelectorAll('.image-card').forEach(card => {
+                const filename = card.dataset.filename.toLowerCase();
+                const username = card.dataset.username;
+                
+                const matchesSearch = searchTerm === '' || filename.includes(searchTerm);
+                const matchesUser = selectedUser === 'all' || username === selectedUser;
+                
+                if (matchesSearch && matchesUser) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+        
+        // 排序图片
+        function sortImages() {
+            const sortOption = document.getElementById('filter-date').value;
+            const grid = document.getElementById('images-grid');
+            const cards = Array.from(grid.querySelectorAll('.image-card'));
+            
+            // 按日期排序
+            cards.sort((a, b) => {
+                const dateA = a.querySelector('.image-date').textContent;
+                const dateB = b.querySelector('.image-date').textContent;
+                
+                // 提取日期时间部分（格式：YYYY-MM-DD HH:MM:SS）
+                const timeA = new Date(dateA.replace('上传时间: ', '').replace(' ', 'T'));
+                const timeB = new Date(dateB.replace('上传时间: ', '').replace(' ', 'T'));
+                
+                if (sortOption === 'newest') {
+                    return timeB - timeA; // 降序
+                } else {
+                    return timeA - timeB; // 升序
+                }
+            });
+            
+            // 重新插入排序后的卡片
+            grid.innerHTML = '';
+            cards.forEach(card => grid.appendChild(card));
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            populateUserFilter();
+            
+            // 添加事件监听器
+            document.getElementById('filter-user').addEventListener('change', filterImages);
+            document.getElementById('filter-date').addEventListener('change', sortImages);
+        });
+    </script>
+</body>
+</html>

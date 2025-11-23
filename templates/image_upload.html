@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>上传图片</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>群星图床</h1>
+            <div class="user-info">
+                <span>欢迎, <span id="username">{{ username }}</span>!</span>
+                <a href="/images" class="btn">我的图片</a>
+                <a href="/chat" class="btn">首页</a>
+                {% if is_admin %}
+                <a href="/admin/images" class="btn">管理面板</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="quota-info">
+            <h2>存储配额</h2>
+            <div class="quota-bar">
+                <div class="quota-fill" style="width: {{ quota_percent ~ '%' }}"></div>
+            </div>
+            {% if is_admin %}
+            <p><strong>无限存储空间</strong></p>
+            {% else %}
+            <p>已用 {{ (quota_used / 1024 / 1024) | round(2) }} MB / 100 MB</p>
+            {% endif %}
+        </div>
+
+        <div class="upload-box">
+            <h2>上传图片</h2>
+            <form action="/image-upload" method="post" enctype="multipart/form-data">
+                <input type="file" name="file" accept="image/*" required>
+                <button type="submit" class="btn">上传</button>
+            </form>
+
+            {% if markdown_link %}
+            <div class="result-box">
+                <h3>Markdown 链接(粘贴后自动渲染):</h3>
+                <textarea readonly>{{ markdown_link }}</textarea>
+                <button class="btn copy-btn" data-clipboard-text="{{ markdown_link }}">复制</button>
+                <!-- 替换原来的 a 标签 -->
+                <a href="/chat" class="btn secondary-btn">返回群星议会</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.8/clipboard.min.js"></script>
+    <script>
+        new ClipboardJS('.copy-btn');
+
+        document.querySelector('.copy-btn').addEventListener('click', function () {
+            this.textContent = '已复制!';
+            setTimeout(() => {
+                this.textContent = '复制';
+            }, 2000);
+        });
+    </script>
+</body>
+
+</html>

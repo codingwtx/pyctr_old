@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>未读消息统计 - 群星议会</title>
+
+  <!-- 引入 Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --primary: #4361ee;
+      --primary-dark: #3a56d4;
+      --bg-color: #f8f9ff;
+      --own-bg: #fff9db;
+      --other-bg: #e3f2fd;
+      --text-color: #2b2d42;
+      --input-bg: #f8f9fc;
+      --border-color: #e0e0f0;
+      --shadow: 0 4px 20px rgba(67, 97, 238, 0.08);
+      --message-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      --message-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
+      --username-color: #2c7873;
+      --time-color: #6c757f;
+      --status-online: #28a745;
+      --status-offline: #dc3545;
+      --status-warning: #ffc107;
+      --admin-bg: #f8f9ff;
+      --close-btn-size: 36px;
+      --close-btn-color: #6c757f;
+      --close-btn-hover-color: var(--primary);
+      --close-btn-bg-hover: rgba(67, 97, 238, 0.1);
+      --card-bg: #ffffff;
+      --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      --card-hover-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+      --divider-color: #e9ecef;
+      --unread-badge: #ff6b6b;
+      --no-unread-color: #adb5bd;
+      --transition-fast: 0.2s ease;
+      --transition-normal: 0.3s ease;
+      --transition-slow: 0.5s ease;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      padding: 0;
+      margin: 0;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      transition: background-color var(--transition-normal);
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Header Styles */
+    .header {
+      background: linear-gradient(120deg, var(--primary), #5e72eb);
+      color: white;
+      padding: 18px 20px;
+      box-shadow: 0 4px 20px rgba(67, 97, 238, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-title h1 {
+      font-weight: 600;
+      font-size: 1.3rem;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: fadeInDown 0.6s ease-out;
+    }
+
+    .header-title p {
+      font-size: 0.85rem;
+      opacity: 0.9;
+      margin-top: 4px;
+      font-weight: 300;
+      animation: fadeInUp 0.6s ease-out 0.2s both;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .back-btn, .refresh-btn {
+      background: rgba(255, 255, 255, 0.25);
+      color: white;
+      border: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .back-btn:hover, .refresh-btn:hover {
+      background: rgba(255, 255, 255, 0.35);
+      transform: translateY(-2px) scale(1.08);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .back-btn:active, .refresh-btn:active {
+      transform: translateY(0) scale(0.95);
+    }
+
+    /* Main Content */
+    .main-content {
+      padding: 20px 0 40px;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 0 4px;
+      animation: slideInLeft 0.5s ease-out;
+    }
+
+    .section-title h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--text-color);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .total-count {
+      background: linear-gradient(120deg, var(--primary), #5e72eb);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 24px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      box-shadow: 0 3px 10px rgba(67, 97, 238, 0.2);
+      animation: pulseGlow 2s infinite alternate;
+    }
+
+    @keyframes pulseGlow {
+      0% { box-shadow: 0 3px 10px rgba(67, 97, 238, 0.2); }
+      100% { box-shadow: 0 4px 16px rgba(67, 97, 238, 0.35); }
+    }
+
+    /* Channel Cards */
+    .channels-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .channel-card {
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--card-shadow);
+      transition: all var(--transition-normal);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border-left: 5px solid var(--primary);
+      touch-action: manipulation;
+      opacity: 0;
+      transform: translateY(15px);
+      animation: fadeInUpCard 0.5s ease-out forwards;
+    }
+
+    .channel-card:nth-child(1) { animation-delay: 0.1s; }
+    .channel-card:nth-child(2) { animation-delay: 0.2s; }
+    .channel-card:nth-child(3) { animation-delay: 0.3s; }
+    .channel-card:nth-child(4) { animation-delay: 0.4s; }
+    .channel-card:nth-child(5) { animation-delay: 0.5s; }
+
+    .channel-card:active {
+      transform: scale(0.97);
+      opacity: 0.9;
+    }
+
+    .channel-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--card-hover-shadow);
+    }
+
+    .channel-card::after {
+      content: "";
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%) rotate(180deg);
+      width: 8px;
+      height: 8px;
+      border-top: 2px solid var(--primary);
+      border-right: 2px solid var(--primary);
+      transition: transform var(--transition-fast);
+    }
+
+    .channel-card:hover::after {
+      transform: translateY(-50%) rotate(270deg);
+    }
+
+    .channel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .channel-name {
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--text-color);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 70%;
+    }
+
+    .unread-count {
+      background-color: var(--unread-badge);
+      color: white;
+      border-radius: 50%;
+      min-width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 0 8px;
+      box-shadow: 0 2px 8px rgba(255, 107, 107, 0.3);
+      animation: popIn 0.4s ease-out;
+    }
+
+    .no-unread-count {
+      background-color: var(--no-unread-color);
+      color: white;
+      border-radius: 50%;
+      min-width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 0 8px;
+      opacity: 0.6;
+    }
+
+    .channel-desc {
+      color: #6c757f;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      opacity: 0.85;
+    }
+
+    /* Loading & Skeleton */
+    .loading-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 0;
+      gap: 16px;
+      animation: fadeIn 0.6s ease-in-out;
+    }
+
+    .loader {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(67, 97, 238, 0.1);
+      border-top: 3px solid var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    .loading-text {
+      color: #6c757f;
+      font-size: 0.9rem;
+      opacity: 0.7;
+    }
+
+    /* Skeleton UI for smooth loading */
+    .skeleton {
+      background: linear-gradient(90deg, #f1f3f8 25%, #e8ebf2 37%, #f1f3f8 60%);
+      background-size: 400% 100%;
+      animation: shimmer 1.8s infinite linear;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .skeleton-item {
+      height: 18px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+    }
+
+    .skeleton-item:last-child {
+      width: 70%;
+    }
+
+    .skeleton-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .skeleton-count {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: 0 0; }
+    }
+
+    /* Error State */
+    .error-container {
+      background: #fff5f5;
+      border-left: 4px solid #dc3545;
+      padding: 16px;
+      border-radius: 0 8px 8px 0;
+      margin: 16px 0;
+      animation: shake 0.6s ease-in-out;
+    }
+
+    .error-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #dc3545;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    .error-message {
+      color: #6c757f;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .refresh-hint {
+      text-align: center;
+      color: #6c757f;
+      font-size: 0.8rem;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      animation: bounceIn 0.6s ease-out;
+    }
+
+    .refresh-hint i {
+      animation: pulse 2s infinite;
+    }
+
+    /* Animations */
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeInUpCard {
+      from {
+        opacity: 0;
+        transform: translateY(15px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes slideInLeft {
+      from {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+
+    @keyframes bounceIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.8);
+      }
+      60% {
+        transform: scale(1.05);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+      .container {
+        padding: 0 14px;
+      }
+
+      .header {
+        padding: 16px;
+      }
+
+      .header-title h1 {
+        font-size: 1.2rem;
+      }
+
+      .header-title p {
+        font-size: 0.8rem;
+      }
+
+      .back-btn, .refresh-btn {
+        width: 40px;
+        height: 40px;
+      }
+
+      .main-content {
+        padding: 16px 0 32px;
+      }
+
+      .section-title h2 {
+        font-size: 1.1rem;
+      }
+
+      .total-count {
+        font-size: 0.9rem;
+        padding: 5px 12px;
+      }
+
+      .channel-card {
+        padding: 16px;
+        border-radius: 14px;
+      }
+
+      .channel-name {
+        font-size: 1.05rem;
+      }
+
+      .channel-desc {
+        font-size: 0.88rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .header-title h1 {
+        font-size: 1.1rem;
+      }
+
+      .section-title h2 {
+        font-size: 1.05rem;
+      }
+
+      .channel-name {
+        max-width: 60%;
+        font-size: 1rem;
+      }
+
+      .channel-card {
+        padding: 15px;
+      }
+
+      .skeleton-item {
+        height: 16px;
+      }
+
+      .skeleton-count {
+        width: 28px;
+        height: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-content">
+      <div class="header-title">
+        <h1><i class="fas fa-envelope-open-text fa-lg"></i> 未读消息统计</h1>
+        <p>实时查看各分区未读消息</p>
+      </div>
+      <div class="header-actions">
+        <button id="backBtn" class="back-btn" aria-label="图床">
+          <i class="fa-solid fa-image"></i>
+        </button>
+        <button id="refreshBtn" class="refresh-btn" aria-label="刷新">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+        {% if is_admin %}
+        <button id="adminBtn" class="refresh-btn" aria-label="管理后台" onclick="window.location.href='/admin'">
+          <i class="fas fa-cog"></i>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="main-content">
+      <div class="section-title">
+        <h2><i class="fas fa-list"></i> 分区列表</h2>
+        <div class="total-count" id="totalCount">总计: 0条</div>
+      </div>
+
+      <!-- 加载状态：骨架屏 -->
+      <div id="loadingContainer" class="loading-container">
+        <div class="loader"></div>
+        <p class="loading-text">正在加载...</p>
+        <div class="skeleton" style="animation-delay: 0.2s;">
+          <div class="skeleton-header">
+            <div class="skeleton-item" style="width: 60%;"></div>
+            <div class="skeleton-count"></div>
+          </div>
+          <div class="skeleton-item"></div>
+          <div class="skeleton-item"></div>
+        </div>
+        <div class="skeleton" style="animation-delay: 0.4s;">
+          <div class="skeleton-header">
+            <div class="skeleton-item" style="width: 55%;"></div>
+            <div class="skeleton-count"></div>
+          </div>
+          <div class="skeleton-item"></div>
+          <div class="skeleton-item" style="width: 65%;"></div>
+        </div>
+      </div>
+
+      <!-- 错误状态 -->
+      <div id="errorContainer" class="error-container" style="display: none">
+        <div class="error-title">
+          <i class="fas fa-exclamation-triangle"></i> 加载失败
+        </div>
+        <div class="error-message" id="errorMessage">
+          获取数据时出现问题，请稍后重试
+        </div>
+        <div class="refresh-hint">
+          <i class="fas fa-hand-point-down"></i> 点击上方刷新按钮重试
+        </div>
+      </div>
+
+      <!-- 正常内容 -->
+      <div id="channelsContainer" style="display: none">
+        <div class="channels-list" id="channelsList">
+          <!-- 动态填充 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const loadingContainer = document.getElementById("loadingContainer");
+      const errorContainer = document.getElementById("errorContainer");
+      const errorMessage = document.getElementById("errorMessage");
+      const channelsContainer = document.getElementById("channelsContainer");
+      const channelsList = document.getElementById("channelsList");
+      const totalCount = document.getElementById("totalCount");
+      const backBtn = document.getElementById("backBtn");
+      const refreshBtn = document.getElementById("refreshBtn");
+
+      // 返回按钮行为
+      if (backBtn) {
+        backBtn.addEventListener("click", () => {
+          window.location.href = "/image-upload";
+        });
+      }
+
+      // 刷新按钮
+      if (refreshBtn) {
+        refreshBtn.addEventListener("click", fetchUnreadCount);
+      }
+
+      // 获取未读消息数据
+      function fetchUnreadCount() {
+        loadingContainer.style.display = "flex";
+        errorContainer.style.display = "none";
+        channelsContainer.style.display = "none";
+
+        // 模拟网络延迟（可删除）
+        setTimeout(() => {
+          // 获取所有用户有权限的分区
+          fetch("/get_user_channels")
+            .then((response) => response.json())
+            .then((channelsData) => {
+              if (!channelsData.channels || channelsData.channels.length === 0) {
+                throw new Error("没有可访问的分区");
+              }
+
+              // 获取未读计数
+              return fetch("/get_unread_count")
+                .then(res => res.json())
+                .then(data => {
+                  if (data.error) throw new Error(data.error);
+                  displayAllChannels(channelsData.channels, data.unread_counts || {});
+                });
+            })
+            .catch((error) => {
+              console.error("获取数据失败:", error);
+              errorMessage.textContent = error.message || "获取数据失败，请重试";
+              errorContainer.style.display = "block";
+              loadingContainer.style.display = "none";
+            });
+        }, 300); // 小延迟让骨架屏可见
+      }
+
+      // 显示所有分区
+      function displayAllChannels(allChannels, unreadCounts) {
+        channelsList.innerHTML = "";
+        let total = Object.values(unreadCounts).reduce((sum, count) => sum + (count > 0 ? count : 0), 0);
+
+        totalCount.textContent = `总计: ${total}条`;
+
+        allChannels.forEach((channel, index) => {
+          const channelId = channel.id;
+          const count = unreadCounts[channelId] || 0;
+
+          const channelCard = document.createElement("div");
+          channelCard.className = "channel-card";
+          channelCard.dataset.channel = channelId;
+          channelCard.style.animationDelay = `${0.1 + index * 0.1}s`;
+
+          channelCard.innerHTML = `
+            <div class="channel-header">
+              <div class="channel-name">${channel.name}</div>
+              ${count > 0
+                ? `<div class="unread-count">${count}</div>`
+                : `<div class="no-unread-count">0</div>`
+              }
+            </div>
+            <div class="channel-desc">${channel.description || "暂无描述"}</div>
+          `;
+
+          channelCard.addEventListener("click", () => {
+            window.location.href = `/chat?channel=${encodeURIComponent(channelId)}`;
+          });
+
+          channelsList.appendChild(channelCard);
+        });
+
+        channelsContainer.style.display = "block";
+        loadingContainer.style.display = "none";
+      }
+
+      // 首次加载
+      fetchUnreadCount();
+
+      // 定时刷新（每30秒）
+      setInterval(fetchUnreadCount, 30000);
+    });
+  </script>
+
+</body>
+</html>

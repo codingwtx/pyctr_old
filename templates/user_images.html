@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的图片</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>我的图片</h1>
+            <div class="user-info">
+                <span>欢迎 , <span id="username">{{ username }}</span>!</span>
+                <a href="/image-upload" class="btn">上传面板</a>
+                {% if is_admin %}
+                <a href="/admin/images" class="btn">管理面板</a>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div id="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="alert">
+                        {% for category, message in messages %}
+                            <p>{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+        
+        {% if images|length == 0 %}
+        <div class="empty-state">
+            <h2>您还没有上传过图片</h2>
+            <a href="/image-upload" class="btn">去上传</a>
+        </div>
+        {% else %}
+        <div class="images-grid">
+            {% for upload in images %}
+            <div class="image-card">
+                <img src="/uploads/images/{{ upload.filename }}" alt="{{ upload.filename }}" class="image-preview">
+                <div class="image-info">
+                    <div class="image-filename">{{ upload.filename }}</div>
+                    <div class="image-date">上传日期: {{ upload.date }}</div>
+                    <div class="image-size">大小: {{ (upload.size / 1024) | round(2) }} KB</div>
+                    <div class="image-markdown">{{ upload.markdown_link }}</div>
+                    <div class="image-actions">
+                        <button class="btn copy-markdown" data-clipboard-text="{{ upload.markdown_link }}">复制 Markdown</button>
+                        <form action="/delete/{{ upload.filename }}" method="post" style="display: inline;">
+                            <button type="submit" class="btn delete-btn" onclick="return confirm('真的要删除吗？')">删除</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.8/clipboard.min.js"></script>
+    <script>
+        new ClipboardJS('.copy-markdown');
+        
+        document.querySelectorAll('.copy-markdown').forEach(button => {
+            button.addEventListener('click', function() {
+                this.textContent = '复制成功';
+                setTimeout(() => {
+                    this.textContent = '复制Markdown';
+                }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>
